@@ -1,6 +1,34 @@
 # Module migration: upstream nf-core `fairbioheaders` modules (issue #29)
 
-**Approved exact-pin exception — 2026-11-19.** David Molik explicitly approved
+**Pin move 2026-11-28: all four modules return to one merged revision.**
+Combine, validate, convert and verify are now pinned together at nf-core/modules
+`29b9008ec11deff8a12e414b1da191ced0d6107e` ([nf-core/modules#13933](https://github.com/nf-core/modules/pull/13933),
+merged 2026-11-28T16:52:01Z), installed with the recorded procedure below. This
+ends the convert-only exact-pin exception of 2026-11-19 (unmerged PR #13819 head
+`32d7eadd1f53d15cc203e2a52c4b7b83fb7a1d50`, approved by David Molik to repair PR #38 CI); that
+exception is kept below as history and is not a precedent for any other revision.
+
+Upstream changes pulled in, per module directory:
+
+- combine, validate, verify: none (`def10bc21a..29b9008e` touches no file in
+  their directories; only the recorded revision moves).
+- convert, relative to the former `def10bc21a` merged base: the two collision tests
+  now accept the `Input and output names are the same` diagnostic on stdout **or**
+  stderr (both still require process failure). This is the Nextflow 26.10.x
+  log-stream fix; nothing else in the directory changed.
+- convert, relative to the exception head it replaces: the safe-prefix allowlist
+  (`[A-Za-z0-9._+][A-Za-z0-9._+ -]*`, not `..`) in script and stub and its
+  `unsafe prefix - fails` test are **not** in the merged revision; they remain in
+  still-open nf-core/modules#13819. Convert again double-quotes, but does not
+  restrict, its prefix. The suite's own callers are unaffected: the example,
+  `FHR_ATTACH` and the Dockstore workflow already reject every id that is not
+  `isSampleId` before a task runs. Direct importers that set `ext.prefix` must
+  constrain it themselves, as for combine, validate and verify.
+
+The pinned suites now hold 31 nf-test cases (combine 8, convert 12, validate 7,
+verify 4). No snapshot, container, Conda or toolkit pin changes (toolkit 0.9.0).
+
+**Historical: approved exact-pin exception — 2026-11-19 (superseded 2026-11-28).** David Molik explicitly approved
 using the complete convert module from [upstream PR #13819](https://github.com/nf-core/modules/pull/13819)
 at immutable review head `32d7eadd1f53d15cc203e2a52c4b7b83fb7a1d50` to repair
 PR #38 CI, including its safe-prefix restriction. This source was unmerged at
@@ -17,9 +45,9 @@ process failure and now accept the diagnostic on either stdout or stderr.
 
 Local validation: all 13 convert tests passed on each of Nextflow 26.04.6 and
 26.10.4 with nf-test 0.9.5 and toolkit 0.9.0, using native tasks inside the
-verification container. This is separate from the full 32-case Docker-profile
-CI matrix, which must pass before merge. All 29 installed files match their
-recorded immutable upstream blobs.
+verification container. This was separate from the full 32-case Docker-profile
+CI matrix, which had to pass before merge. At that time all 29 installed files
+matched their recorded immutable upstream blobs.
 
 
 This document tracks the migration of this repository's Nextflow workflows to the
@@ -86,7 +114,7 @@ pre-decision record and are annotated in place below. The family-signifying-file
 "Open questions" entry is closed for this repository (it can be reopened upstream — see the
 staged follow-up request at the end of this document).
 
-**Pin move 2026-11-18:** all four modules now sit at nf-core/modules
+**Pin move 2026-11-18 (superseded by the 2026-11-28 move above):** all four modules then sat at nf-core/modules
 `def10bc21ae4952973f9e07952fc899aa060dfc5` ([nf-core/modules#13771](https://github.com/nf-core/modules/pull/13771),
 merged 2026-11-14), installed with the recorded procedure below. That commit wraps the
 prefix-derived output paths in double quotes in each script and stub (and adds one convert
@@ -150,7 +178,8 @@ after their merge").
   or report text), and the pinned set — including convert at the approved
   exact-pin exception `32d7eadd1f…` (#38, 2026-11-19, convert only; the normal
   merged-source rule is intact for every other revision and module) — is
-  byte-identical through it. The CLI-less complete-tree fetch remains **the**
+  byte-identical through it. (That exception ended on 2026-11-28, when all four
+  modules moved to the merged nf-core/modules revision `29b9008ec1…`.) The CLI-less complete-tree fetch remains **the**
   update procedure here, and the toolkit bump still has not happened (the
   container pins stay at 0.9.0 by the same decision that forbids a silent
   upgrade): #7 pairs them for the next deliberate pass, so pairing's purpose —
@@ -165,38 +194,40 @@ after their merge").
   `tests/nextflow.config` for its `ext.args`/`ext.prefix` cases) and verify (7 — installed
   2026-11-14 at `6fb4f8f1`; verify ships no `tests/nextflow.config`).
 
-Provenance of the runtime/test files (the complete directory for each pinned module
+Provenance of the runtime/test files at the 2026-11-28 pin (all four modules at
+`29b9008ec11deff8a12e414b1da191ced0d6107e`; combine, validate and verify blobs are unchanged from
+`def10bc21a`, convert's `main.nf` and `tests/main.nf.test` are new) (the complete directory for each pinned module
 also includes the two `.conda-lock/` platform locks, verified by CI; combine, validate
 and verify hold seven files each, convert eight because it also ships
 `tests/nextflow.config`):
 
 | Module @ revision | File | Upstream blob sha |
 | --- | --- | --- |
-| combine @ `def10bc21a…` | main.nf | `6daf9ba99a051c9c5cb367253c2be67a7d361f0b` |
-| combine @ `def10bc21a…` | meta.yml | `46bc346cde2ece850d0908aecbd2018d0c26510e` |
-| combine @ `def10bc21a…` | environment.yml | `d0c0735cb08e0a193ca197dc24ca046d2e6c2cc8` |
-| combine @ `def10bc21a…` | tests/main.nf.test | `12929b19472353afe08c436aa6060d11603b54de` |
-| combine @ `def10bc21a…` | tests/main.nf.test.snap | `9b5315d19c16bedd74290ae543af29077ad05661` |
-| validate @ `def10bc21a…` | main.nf | `5ff3d6cba2808aa2910c16240f30b01edf2778f8` |
-| validate @ `def10bc21a…` | meta.yml | `00142fe21147bb05cbd7204110c36a713b398561` |
-| validate @ `def10bc21a…` | environment.yml | `d0c0735cb08e0a193ca197dc24ca046d2e6c2cc8` |
-| validate @ `def10bc21a…` | tests/main.nf.test | `10a065dfaa3e2b87951bf477a1a1a2d6a628ad82` |
-| validate @ `def10bc21a…` | tests/main.nf.test.snap | `00026dfbe88f2b86155ad17276d90bb92e16c8e1` |
-| convert @ `32d7eadd1f…` (approved unmerged exception) | main.nf | `d472c3361d774601109870d5c5408b9c58e93d3d` |
-| convert @ `32d7eadd1f…` (approved unmerged exception) | meta.yml | `357ef5e80a7ac9fd318827a8d0105b4e43c4924e` |
-| convert @ `32d7eadd1f…` (approved unmerged exception) | environment.yml | `d0c0735cb08e0a193ca197dc24ca046d2e6c2cc8` |
-| convert @ `32d7eadd1f…` (approved unmerged exception) | tests/main.nf.test | `7ca2a86c425064346aab478df88347ad4dc8595c` |
-| convert @ `32d7eadd1f…` (approved unmerged exception) | tests/main.nf.test.snap | `9d2917f1f4d461a5c30b6589e2941daf5626805b` |
-| convert @ `32d7eadd1f…` (approved unmerged exception) | tests/nextflow.config | `3bf6653083dee274273e4f72bbe61db2f5d4874d` |
-| convert @ `32d7eadd1f…` (approved unmerged exception) | `.conda-lock/linux_amd64-bd-71029206d3ce1119_1.txt` | `614f61ced8ebef6dc1a6e78742a2f0672b805031` |
-| convert @ `32d7eadd1f…` (approved unmerged exception) | `.conda-lock/linux_arm64-bd-1ff11621d7e9a7c8_1.txt` | `8cc63c8d8b1d37b467b2074e22af63c10a61a6fa` |
-| verify @ `def10bc21a…` | main.nf | `8aeac898b8e44442671a65f38b8d1c3915560d44` |
-| verify @ `def10bc21a…` | meta.yml | `f420baaccf215c1530b595a8b5b0c4fe25d9b698` |
-| verify @ `def10bc21a…` | environment.yml | `d0c0735cb08e0a193ca197dc24ca046d2e6c2cc8` |
-| verify @ `def10bc21a…` | tests/main.nf.test | `62b1e97997550e2e6b6646c49b36d7f2ca7b4d16` |
-| verify @ `def10bc21a…` | tests/main.nf.test.snap | `e83cd3cdb6bce2c8280c91792b051154bd1a9a06` |
-| verify @ `def10bc21a…` | `.conda-lock/linux_amd64-bd-71029206d3ce1119_1.txt` | `614f61ced8ebef6dc1a6e78742a2f0672b805031` |
-| verify @ `def10bc21a…` | `.conda-lock/linux_arm64-bd-1ff11621d7e9a7c8_1.txt` | `8cc63c8d8b1d37b467b2074e22af63c10a61a6fa` |
+| combine @ `29b9008ec1…` | main.nf | `6daf9ba99a051c9c5cb367253c2be67a7d361f0b` |
+| combine @ `29b9008ec1…` | meta.yml | `46bc346cde2ece850d0908aecbd2018d0c26510e` |
+| combine @ `29b9008ec1…` | environment.yml | `d0c0735cb08e0a193ca197dc24ca046d2e6c2cc8` |
+| combine @ `29b9008ec1…` | tests/main.nf.test | `12929b19472353afe08c436aa6060d11603b54de` |
+| combine @ `29b9008ec1…` | tests/main.nf.test.snap | `9b5315d19c16bedd74290ae543af29077ad05661` |
+| validate @ `29b9008ec1…` | main.nf | `5ff3d6cba2808aa2910c16240f30b01edf2778f8` |
+| validate @ `29b9008ec1…` | meta.yml | `00142fe21147bb05cbd7204110c36a713b398561` |
+| validate @ `29b9008ec1…` | environment.yml | `d0c0735cb08e0a193ca197dc24ca046d2e6c2cc8` |
+| validate @ `29b9008ec1…` | tests/main.nf.test | `10a065dfaa3e2b87951bf477a1a1a2d6a628ad82` |
+| validate @ `29b9008ec1…` | tests/main.nf.test.snap | `00026dfbe88f2b86155ad17276d90bb92e16c8e1` |
+| convert @ `29b9008ec1…` | main.nf | `93f4d7cd47c014ba903cf291829771c8304fa9c9` |
+| convert @ `29b9008ec1…` | meta.yml | `357ef5e80a7ac9fd318827a8d0105b4e43c4924e` |
+| convert @ `29b9008ec1…` | environment.yml | `d0c0735cb08e0a193ca197dc24ca046d2e6c2cc8` |
+| convert @ `29b9008ec1…` | tests/main.nf.test | `882bc7df642a99ab97556a2588a04ea89dca0f89` |
+| convert @ `29b9008ec1…` | tests/main.nf.test.snap | `9d2917f1f4d461a5c30b6589e2941daf5626805b` |
+| convert @ `29b9008ec1…` | tests/nextflow.config | `3bf6653083dee274273e4f72bbe61db2f5d4874d` |
+| convert @ `29b9008ec1…` | `.conda-lock/linux_amd64-bd-71029206d3ce1119_1.txt` | `614f61ced8ebef6dc1a6e78742a2f0672b805031` |
+| convert @ `29b9008ec1…` | `.conda-lock/linux_arm64-bd-1ff11621d7e9a7c8_1.txt` | `8cc63c8d8b1d37b467b2074e22af63c10a61a6fa` |
+| verify @ `29b9008ec1…` | main.nf | `8aeac898b8e44442671a65f38b8d1c3915560d44` |
+| verify @ `29b9008ec1…` | meta.yml | `f420baaccf215c1530b595a8b5b0c4fe25d9b698` |
+| verify @ `29b9008ec1…` | environment.yml | `d0c0735cb08e0a193ca197dc24ca046d2e6c2cc8` |
+| verify @ `29b9008ec1…` | tests/main.nf.test | `62b1e97997550e2e6b6646c49b36d7f2ca7b4d16` |
+| verify @ `29b9008ec1…` | tests/main.nf.test.snap | `e83cd3cdb6bce2c8280c91792b051154bd1a9a06` |
+| verify @ `29b9008ec1…` | `.conda-lock/linux_amd64-bd-71029206d3ce1119_1.txt` | `614f61ced8ebef6dc1a6e78742a2f0672b805031` |
+| verify @ `29b9008ec1…` | `.conda-lock/linux_arm64-bd-1ff11621d7e9a7c8_1.txt` | `8cc63c8d8b1d37b467b2074e22af63c10a61a6fa` |
 
 ### Updating a pinned module (recorded procedure)
 
@@ -987,13 +1018,16 @@ current upstream naming (option (a)). Filing it is a maintainer action.
   unfiled upstream requests above (filing was recorded as a maintainer action).
   **Historical disposition, superseded 2026-11-19:** Adam has filed upstream
   PR #13819, and David approved the exact convert-only review-head pin described
-  at the start of this document. Both 13-case native convert suites now pass;
+  at the start of this document. Both 13-case native convert suites then passed;
   actual downstream two-engine Docker-profile CI remains required before merge.
   Before that approved repair,
   the 26.10.4 leg stayed red as a named compatibility finding; it was **not** to
   be silenced by editing the pinned test, by skipping the two cases, or by making the leg
   advisory. Bumping the supported baseline to 26.10.4 would *not* fix it either — the same
   assertion fails under that engine regardless of which baseline is called supported.
+  **Closed 2026-11-28:** the stream-tolerant assertions merged upstream on their own as
+  nf-core/modules#13933 (`29b9008ec11deff8a12e414b1da191ced0d6107e`), and all four modules now sit at that
+  merged revision through the recorded procedure, ending the exception.
 - **The layout migration is #7's now** (decision 6A, 2026-11-14): moving `modules/*` →
   `modules/local/` plus every importer path is what makes `nf-core modules update`,
   `list local` and `lint` usable in this repository, and it pairs with the next toolkit bump
