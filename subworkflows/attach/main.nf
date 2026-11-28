@@ -6,7 +6,7 @@
 include { FAIRBIOHEADERS_COMBINE }                 from '../../modules/nf-core/fairbioheaders/combine/main'
 include { FAIRBIOHEADERS_VERIFY as CHECK_COMBINED } from '../../modules/nf-core/fairbioheaders/verify/main'
 include { FAIRBIOHEADERS_CONVERT as EXTRACT_JSON }  from '../../modules/nf-core/fairbioheaders/convert/main'
-include { sequenceKindOf; sequenceType }           from '../../modules/utils/main'
+include { isSampleId; sequenceKindOf; sequenceType } from '../../modules/local/utils/main'
 
 // Attaches metadata to a sequence file, verifies the result and extracts its JSON.
 //
@@ -37,14 +37,19 @@ include { sequenceKindOf; sequenceType }           from '../../modules/utils/mai
 // non-colliding id or set ext.prefix yourself.
 workflow FHR_ATTACH {
     take:
-    records // tuple(meta, metadata, sequence, kind): kind is 'fasta', 'faa' or 'gfa'
+    records // tuple(meta, metadata, sequence, kind): kind is 'fasta', 'faa', 'gfa' or 'gff3'
 
     main:
     combine_input = records.map { meta, metadata, sequence, kind ->
-        if (!(kind in ['fasta', 'faa', 'gfa']))
-            throw new IllegalArgumentException("Unsupported format '${kind}'; expected fasta, faa, gfa")
+        // meta.id is the pinned modules' output prefix and reaches their shell
+        // commands, so it is gated here (thrown from the closure, not from a helper,
+        // so the message is not wrapped in an InvocationTargetException).
+        if (!isSampleId(meta.id))
+            throw new IllegalArgumentException("Invalid meta.id '${meta.id}': meta.id must contain only letters, digits, dot, underscore or hyphen, starting with a letter or digit")
+        if (!(kind in ['fasta', 'faa', 'gfa', 'gff3']))
+            throw new IllegalArgumentException("Unsupported format '${kind}'; expected fasta, faa, gfa, gff3")
         def actual = sequenceKindOf(sequence)
-        if (sequenceType(actual, ['fasta', 'faa', 'gfa', 'gff3']) != sequenceType(kind))
+        if (sequenceType(actual, ['fasta', 'faa', 'gfa', 'gff3']) != sequenceType(kind, ['fasta', 'faa', 'gfa', 'gff3']))
             throw new IllegalArgumentException("Sequence format '${kind}' does not match the extension of ${sequence.name} (${actual}); rename the file or change the format")
         tuple(meta, metadata, sequence)
     }

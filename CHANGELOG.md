@@ -2,6 +2,119 @@
 
 ## Unreleased
 
+### Published five-type native handoff (2026-11-20, #7)
+
+- Actual published Toolkit 0.13.1 passes ten native acceptance cases on both Nextflow 26.04.6 and 26.10.4; all 65 installed source files match the measured PyPI wheel. See `docs/receipts/round15-native-0131.json`.
+
+- Extend existing local attach/strip composition to GFF3, retaining upstream module bytes, tuple/output contracts and0.9.0 dependency pins. Native Groovy/Python integration checks use selected byte-exact published FHT/native FHGM inputs and the existing toolkit, not another validator.
+- Separate the historical pinned matrix from actual published contracts and a named native runtime handoff. New checks cover typed serialization round trips, exact payload bytes, gzip, FHT parent identity and C1/native-model rejection withholding normal outputs. Candidate and actual released-package receipts remain distinct.
+
+### Local module layout migration (2026-11-19, #7 decision 6A)
+
+- The six repository-owned modules move from `modules/*` to
+  `modules/local/{create_json,strip,utils,converter_tests,gff3_validate,verify_links}`,
+  and every importer moves with them: `main.nf`, `subworkflows/attach`,
+  `workflows/fairbioheaders`, the generated harness in `tests/run.py`,
+  `.github/workflows/ci.yml`'s container-pin loops, and the path examples in
+  README / `docs/PIPELINES.md` / `docs/module-migration.md` / CONTRIBUTING.
+  `nf-test.config` now sets `testsDir = "modules/nf-core"`, an unambiguous test
+  root. Nothing observable changes: no channel tuple, output name or report
+  text, and no pin, container or toolkit version moves.
+- `modules/nf-core/**` and `modules.json` are untouched, byte-identical through
+  the move, including convert's approved exact-pin exception at
+  `32d7eadd1f…` (#38, convert only — not repeated, not generalized). The
+  CLI-less complete-tree update procedure remains the way pinned modules move;
+  the layout migration simply stops the untracked-directory rejection that made
+  the nf-core CLI unusable at the repository root.
+- Evidence at this head: `python3 scripts/check_upstream_modules.py` (manifest-
+  driven identity check) and `python3 tests/test_upstream_modules.py` pass
+  unchanged; `python3 scripts/check_capability_matrix.py` passes with all 99
+  evidence citations re-pointed to the `modules/local/` paths (the checker is
+  what caught the first stale matrix citation, so the docs cannot drift from
+  the tree silently). `tests/run.py` and `nf-test` require the Nextflow
+  toolchain and run in CI.
+
+### Convert CI stream compatibility (2026-11-19)
+
+- Authenticate the upstream-tree CI check with the workflow read token and fetch
+  each immutable revision once, avoiding the observed anonymous API HTTP 403.
+  Authentication/API errors still fail the check; tokens stay out of arguments.
+- Pin only `fairbioheaders/convert` to the complete eight-file tree from
+  nf-core/modules PR #13819 at `32d7eadd1f53d15cc203e2a52c4b7b83fb7a1d50`.
+  David approved this exact unmerged-source exception, including the upstream
+  safe-prefix restriction; the normal merged-source rule remains in force for
+  other pins. Both collision assertions retain process-failure checks and accept
+  the diagnostic on stdout or stderr. Unsafe/non-ASCII prefixes and leading
+  spaces/hyphens are rejected by both script and stub; internal spaces remain valid.
+- All 13 convert tests pass on both Nextflow 26.04.6 and 26.10.4 in native local
+  validation. Full Docker-profile CI remains a merge requirement. No snapshot,
+  container or toolkit versions change; the other three modules remain pinned to
+  `def10bc21ae4952973f9e07952fc899aa060dfc5`.
+
+### Sample-id hardening and module pin move (2026-11-18)
+
+- **Dockstore workflow checks every sample id (FIXED).** `workflows/fairbioheaders`
+  passed samplesheet `id` values and `--id` straight through as the pinned modules' output
+  prefix, which they write into shell commands. An id such as `x;touch PWNED_$(id -un);#`
+  ran a command and `../../../../ESCAPE` pointed the output outside the task directory.
+  Both input branches now require `isSampleId` (letters, digits, dot, underscore or
+  hyphen, starting with a letter or digit), the rule the example already used, and stop
+  before any task runs with a message naming the id. A default id derived from an odd file
+  name is checked too (give `--id`). `nextflow_schema.json` carries the same pattern.
+- **Duplicate samplesheet ids are rejected (FIXED).** Two rows with one id used to publish
+  over each other while the run reported success. The workflow now fails with
+  `duplicate sample id <id> (<n> rows)`, checked on the final ids (after the `.combined`
+  collision guard), matching the example's duplicate check.
+- **`FHR_ATTACH` gates `meta.id` (FIXED).** It checked only `kind`, although
+  docs/module-migration.md said it gated ids with `isSampleId`; it now does.
+- **Example `--metadata genome.json --sequence genome.fasta` works (FIXED).** The derived id
+  `genome` made the combine output `genome.fasta` equal the input, and the toolkit refused
+  with `Output must differ from the input files`. The example now applies the Dockstore
+  workflow's `combineId` guard (moved to `modules/utils/main.nf` and shared), so this case
+  publishes under `genome.combined/`. Other ids are unchanged.
+- **Upper-case compressed extensions (FIXED).** `combineExtension` lower-cased the name
+  before looking for `.gz`/`.bgz`, while the pinned combine compares case-sensitively, so
+  the collision guard could miss a real collision (`genome.GZ`) or fire for none
+  (`genome.FA.GZ`). It now uses the module's own rule.
+- **Pinned modules moved to nf-core/modules `def10bc21a` (CHANGED).** All four
+  `fairbioheaders` modules moved through the recorded procedure to nf-core/modules#13771,
+  which double-quotes the prefix-derived output paths and adds a convert nf-test (31 nf-test
+  cases now). `tests/run.py` check F8 now asserts that a spaced `ext.prefix` names the
+  report `spaced prefix.verify.txt` instead of the old shell parse error. Double quotes do
+  not stop `$(...)` expansion, so the id checks above remain the safeguard.
+- **Dockstore manifest floor aligned (CHANGED).** `workflows/fairbioheaders/nextflow.config`
+  declared `nextflowVersion '>=25.04.0'`, a version CI never ran; it now says `>=26.04.6`,
+  like the root manifest.
+- **Citation metadata.** `CITATION.cff` and the README now record the Zenodo concept DOI
+  (10.5281/zenodo.23751088) and the v0.2.0 release DOI (10.5281/zenodo.23986093) that
+  Zenodo's GitHub integration minted, instead of saying the suite has no DOI.
+  A new `.zenodo.json` gives future Zenodo releases the title "FAIR-bioHeaders-Nextflow:
+  workflows for FAIR-bioHeaders sequence headers", the CITATION.cff creators and the MPL-2.0
+  license. Earlier records were titled
+  `github.com/FAIR-bioHeaders/FAIR-bioHeaders-Nextflow/fair-bioheaders`; renaming those needs
+  a maintainer's Zenodo login.
+- Verification: `python tests/run.py` (Nextflow 26.04.6, Java 21, hash-locked environment)
+  adds the injection, traversal, duplicate, odd-default-id and spaced-`--id` rejections for
+  the Dockstore workflow, two `FHR_ATTACH` id rejections, the `combineId` extension cases,
+  a valid Dockstore samplesheet run and the example collision case;
+  `python3 scripts/check_upstream_modules.py` reports all four modules matching
+  `def10bc21a`; `python3 scripts/check_capability_matrix.py` passes.
+
+### Capability matrix (docs, 2026-11-16)
+
+Published the module × operation × type × serialization × version matrix in
+`docs/CAPABILITY-MATRIX.md` (FAIR-bioHeaders-Specification#211 item 5; the
+current-matrix acceptance item of issue #35, which stays open for the FHGM
+runtime lane and pin upgrades). Every `tested`/`partial` cell cites a named
+nf-test case, a `tests/run.py` assertion or a CI command; FHT and FHGM rows
+state only that no released contract exists to target (rule V7). The pinned
+toolkit stays **0.9.0**: the 0.11.0 / specification-v0.6.0 bump is recorded as
+an open item with evidence, not applied. Added `scripts/check_capability_matrix.py`,
+wired as a new additive `docs-matrix` CI job (no existing job, step, pin or
+matrix leg in `ci.yml` was changed), which verifies every citation, pin, cell
+state and module row against the tree; its `--self-test` fails the build unless
+five deliberate matrix defects are each caught.
+
 ### Naming decision — issue #29 option (a): adopt upstream naming (BREAKING / CHANGED, targets minor **0.3.0**)
 
 **This is the documented external-contract change requested by issue #29 and is the

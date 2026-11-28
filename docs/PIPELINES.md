@@ -1,6 +1,6 @@
 # Building FHR pipelines
 
-See [README](../README.md) for setup and complete module contracts. These modules preserve caller-supplied metadata and use the converter's schema; they do not infer biological provenance or query external services.
+See [README](../README.md) for setup and complete module contracts. These modules preserve caller-supplied metadata and use the converter's schema; they do not infer biological provenance or query external services. For what each module and lane actually tests per type, serialization and pinned version — and which cells are open — see the [capability matrix](CAPABILITY-MATRIX.md).
 
 ## Construct metadata, attach it, and validate
 
@@ -9,7 +9,7 @@ A record has two separate maps: `meta` carries the pipeline ID and any routing i
 The following composition consumes an existing `records` channel of `(meta, fields)` tuples and a single sequence file supplied as `params.sequence`:
 
 ```nextflow
-include { FHR_CREATE_JSON } from '/path/to/FAIR-bioHeaders-Nextflow/modules/create_json/main'
+include { FHR_CREATE_JSON } from '/path/to/FAIR-bioHeaders-Nextflow/modules/local/create_json/main'
 include { FHR_ATTACH } from '/path/to/FAIR-bioHeaders-Nextflow/subworkflows/attach/main'
 
 workflow {
@@ -32,7 +32,7 @@ Standalone JSON requires an explicit schema-valid checksum. Attachment replaces 
 ## Run converter tests as part of a pipeline
 
 ```nextflow
-include { FHR_CONVERTER_TESTS } from '/path/to/FAIR-bioHeaders-Nextflow/modules/converter_tests/main'
+include { FHR_CONVERTER_TESTS } from '/path/to/FAIR-bioHeaders-Nextflow/modules/local/converter_tests/main'
 
 workflow {
     FHR_CONVERTER_TESTS(Channel.value(tuple(
@@ -54,7 +54,7 @@ gated = FHR_ATTACH.out.json.combine(gate).map { meta, json, _passed -> tuple(met
 ## Validate GFF3 annotations
 
 ```nextflow
-include { GFF3_VALIDATE } from '/path/to/FAIR-bioHeaders-Nextflow/modules/gff3_validate/main'
+include { GFF3_VALIDATE } from '/path/to/FAIR-bioHeaders-Nextflow/modules/local/gff3_validate/main'
 
 workflow {
     GFF3_VALIDATE(Channel.of(
@@ -97,9 +97,9 @@ The validator checks only the rules its catalogue marks as implemented; the JSON
 Protein FASTA uses the same composition with `kind` `faa`. The FHP metadata map must cite an FHP `schema` URL and carry the required FHP fields; the toolkit's bundled FHP schema validates it, so no FHP rule is repeated here.
 
 ```nextflow
-include { FHR_CREATE_JSON } from '/path/to/FAIR-bioHeaders-Nextflow/modules/create_json/main'
+include { FHR_CREATE_JSON } from '/path/to/FAIR-bioHeaders-Nextflow/modules/local/create_json/main'
 include { FHR_ATTACH } from '/path/to/FAIR-bioHeaders-Nextflow/subworkflows/attach/main'
-include { FHR_VERIFY_LINKS } from '/path/to/FAIR-bioHeaders-Nextflow/modules/verify_links/main'
+include { FHR_VERIFY_LINKS } from '/path/to/FAIR-bioHeaders-Nextflow/modules/local/verify_links/main'
 
 workflow {
     FHR_CREATE_JSON(records)  // records: tuple([id: 'proteome1'], fhp_fields)
@@ -150,7 +150,7 @@ Modules leave files in their task work directories. The example workflow publish
 
 ## nf-core-style modules
 
-`modules/nf-core/fairbioheaders/` holds the FAIR-bioHeaders modules in nf-core/modules layout (`main.nf`, `meta.yml` with EDAM formats, `environment.yml`, `tests/main.nf.test` and snapshots). All four — `combine`, `validate`, `convert` and (since issue #29 slice 4, 2026-11-14) `verify` — are **pinned copies of the upstream nf-core/modules revisions** recorded in `modules.json` (combine `8faff340`, validate `86e852e`, convert `4dc3bc54`, verify `6fb4f8f1`); never patch them locally — repository behavior belongs in repository-owned modules. The full comparison and the update procedure live in [docs/module-migration.md](module-migration.md).
+`modules/nf-core/fairbioheaders/` holds the FAIR-bioHeaders modules in nf-core/modules layout (`main.nf`, `meta.yml` with EDAM formats, `environment.yml`, `tests/main.nf.test` and snapshots). All four — `combine`, `validate`, `convert` and (since issue #29 slice 4, 2026-11-14) `verify` — are **pinned copies of the upstream nf-core/modules revisions** recorded in `modules.json` (all four at `def10bc21a`); never patch them locally — repository behavior belongs in repository-owned modules. The full comparison and the update procedure live in [docs/module-migration.md](module-migration.md).
 
 | Module | Input | Output |
 | --- | --- | --- |
@@ -240,10 +240,14 @@ The minimal Dockstore workflow [workflows/fairbioheaders](../workflows/fairbiohe
 - **Toolkit version:** the modules no longer stop on a version mismatch; each task reports the version it ran on the `versions` topic. Use the modules' BioContainers images (or the pinned environment) for the supported baseline, and upgrade the compatibility contract and tests together before claiming another version.
 - **Checksum mismatch:** verify that no program changed the header, whitespace, line endings or sequence bytes after attachment. Reattach when changing metadata.
 - **Unsafe ID or unsupported format:** use IDs and format values from the README contract. The repository modules quote staged paths and explicitly restrict command formats; the pinned upstream modules rely on Nextflow's interpolation of staged paths, so supply only ID-constrained names and controlled `ext.prefix` values to them.
-- **`syntax error near unexpected token` naming a fragment of your output name:** that is a **space in `ext.prefix`**, not a metadata problem. The pinned upstream modules interpolate `ext.prefix` into their output redirect unquoted, so `{ 'spaced prefix' }` makes the shell see a second word; the message quotes only the tail (`... token `prefix.verify.txt'`) and never mentions `ext.prefix`. A spaced *input* file name is different — Nextflow shell-escapes staged paths, so that verifies cleanly (both cases are pinned in `tests/run.py`). Keep prefixes single-token; the suite's own callers never set one and stay on `isSampleId`-gated `meta.id`.
+- **Spaces or shell characters in `ext.prefix` or an id:** since the 2026-11-18 pin move (nf-core/modules `def10bc21a`) the pinned upstream modules double-quote their prefix-derived output paths, so a prefix with a space works (pinned in `tests/run.py`). Double quotes do not stop `$(...)` or backtick expansion, so keep prefixes to plain file-name tokens. The suite's own entry points (the example, `FHR_ATTACH` and the Dockstore workflow) reject any id that is not letters, digits, dot, underscore or hyphen before a task runs; the older `syntax error near unexpected token ... prefix.verify.txt'` message came from the unquoted redirect of the previous pins.
 - **GFF3 validation failed:** read the findings in the task error or the JSON/HTML report in the task work directory; with `fail_on_errors = false` the reports are emitted instead. An "incomplete" failure means the GFF3 or genome could not be read.
 - **Failed converter tests:** inspect the published `converter-tests/converter-tests.log` and JUnit XML. A checkout whose declared version differs from the installed toolkit is rejected before tests run.
 - **Parent-link verification failed:** read the report (and the task error) for the `derivedFrom` entry that did not match; supply the parent file the header records, recombine the parent if it changed, or set `ext.fail_on_mismatch = false` to survey a batch. An "incomplete" failure means the input or a parent could not be read or validated. A match proves file identity, not translation correctness.
 - **JSON serialization errors:** the message names the field location, for example `$.dateCreated`; convert dates to ISO 8601 strings and remove NaN, Infinity and `null` list items.
 
 See [SECURITY.md](../SECURITY.md) for sensitive findings and [CONTRIBUTING.md](../CONTRIBUTING.md) for changes to modules or their contracts.
+
+## Published family handoff
+
+See [FIVE-TYPE-HANDOFF](FIVE-TYPE-HANDOFF.md) for the distinct native-runtime acceptance lane and actual contract identities. `FHR_ATTACH`/`FHR_STRIP` support `gff3` using the existing upstream combine/verify and toolkit strip commands. Native model checks remain explicitly enabled and separate from GFF3 feature/biology results. Existing container/conda pins do not change implicitly.

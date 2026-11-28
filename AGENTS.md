@@ -1,5 +1,32 @@
 # Agent instructions
 
+## Independent review and human-only merges (maintainer direction, 2026-11-20)
+
+The [Round 16 policy](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/issues/211#issuecomment-7042896529)
+supersedes the former conditional agent-merge authorization of 2026-11-16/18 and
+the #268 authority links recorded under it. **Agents must never merge pull
+requests in this repository; a human performs every merge.** Do not enable
+auto-merge, enter a merge queue, use another agent or service as a merge proxy,
+or push directly to the default branch as a substitute for merging a PR. Model
+review never grants an agent merge authority; preserve platform protections and
+do not forge approval or work around repository permissions.
+
+Every PR receives independent review from another actual model. A different
+model family is preferred (for example Codex or Gemini reviewing Qwen work, or
+Qwen reviewing Codex work), but family diversity is a preference, not a hard
+requirement; a second session of the same model is not another model. Record
+actual author/reviewer model identities and never invent review provenance.
+
+Agents keep monitoring CI and fixing failures and actionable review findings:
+read the overall review and every inline finding, fix in new commits, reply with
+disposition and evidence, resolve handled threads and acknowledge clean reviews.
+Validate the current head after changes and hand the human exact head/base,
+review, CI, dependency and remaining-risk information. Missing, failed and
+NOT_RUN checks are not passes. This grants no contract adoption, curator
+acceptance, release, publication or deployment authority — those gates are
+unchanged. Earlier rounds' authorized merges and dated receipts remain accurate
+historical facts, not future permission.
+
 ## Current repository context
 
 This is the FAIR-bioHeaders Nextflow DSL2 suite (first release 0.1.0, pre-1.0), not the specification authority.
@@ -52,17 +79,17 @@ rather than relying on a copied description of their temporary status.
 
 This DSL2 module suite implements FAIR-bioHeaders-Specification issue #15 in <https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Nextflow>. Commit or push only within the user-authorized scope; publication of a release or a visibility change requires an explicit request.
 
-Keep orchestration and JSON creation native to Nextflow. `modules/utils/main.nf` performs serialization, filename checks and shell quoting; it is not a second schema validator. Use the pinned converter for field validation, conversion and exact-byte checksums, and the pinned gff3-validate (0.1.0) for GFF3 rules; never reimplement either. Required FHR fields and schemaVersion semantics belong to the companion specification.
+Keep orchestration and JSON creation native to Nextflow. `modules/local/utils/main.nf` performs serialization, filename checks and shell quoting; it is not a second schema validator. Use the pinned converter for field validation, conversion and exact-byte checksums, and the pinned gff3-validate (0.1.0) for GFF3 rules; never reimplement either. Required FHR fields and schemaVersion semantics belong to the companion specification.
 
 The FHR paper (<https://doi.org/10.1093/bib/bbae122>) motivates provenance preservation, minimal required metadata and interoperable serializations. Interpreting those goals here: pass sample IDs through channels, never invent authors/software/accessions/SeqCol digests, preserve sequence bytes, and validate before exposing outputs downstream.
 
-Run `python tests/run.py` with Nextflow 26.04.6, Java 21 and the hash-locked environment in environment/requirements.txt (generated from requirements.in); run `nf-test test --profile docker` for the nf-core-style modules and `nextflow run workflows/fairbioheaders/main.nf -profile test,docker` for the Dockstore workflow. CI runs the nf-test suite on two snapshot baselines (Nextflow 26.04.6, the supported baseline, and 26.10.4, what the pinned upstream snapshots were recorded under; fail-fast off), so a failure on one leg is an engine-specific output difference (snapshot content, or which stream Nextflow logs to — 26.10.4 moved the Nextflow log to stderr and two pinned convert tests assert on stdout), not a module break — the remedy is upstream and adoption is a pin move per docs/module-migration.md, never a hand-edit of a pinned module or a skipped test. Tests exercise module composition, both sequence formats, all conversions, malformed/missing metadata, metadata quoting and converter tests. Use `--converter-source ../FAIR-bioHeaders-Tools` to run its tests. Docker environment checks use `docker build -t fhr-nextflow:0.1.0 environment` and `-profile docker`.
+Run `python tests/run.py` with Nextflow 26.04.6, Java 21 and the hash-locked environment in environment/requirements.txt (generated from requirements.in); run `nf-test test --profile docker` for the nf-core-style modules and `nextflow run workflows/fairbioheaders/main.nf -profile test,docker` for the Dockstore workflow. CI runs the nf-test suite on two snapshot baselines (Nextflow 26.04.6, the supported baseline, and 26.10.4, what the upstream snapshots were recorded under; fail-fast off). The former convert pin at `def10bc21a` had a measured stream mismatch: two convert assertions read stdout, while 26.10.4 writes the expected name-collision message to stderr. Existing upstream PR13819 corrects both assertions. David explicitly approved the convert-only pin to unmerged upstream head `32d7eadd1f53d15cc203e2a52c4b7b83fb7a1d50` on 2026-11-19, including its safe-prefix restriction, to fix PR #38 CI. This exact-pin exception does not relax the generic merged-revision rule in docs/module-migration.md for any other revision or module. Never hand-edit pinned copies, skip cases or waive a matrix leg. Tests exercise module composition, both sequence formats, all conversions, malformed/missing metadata, metadata quoting and converter tests. Use `--converter-source ../FAIR-bioHeaders-Tools` to run its tests. Docker environment checks use `docker build -t fhr-nextflow:0.1.0 environment` and `-profile docker`.
 
 Inspect module channel contracts and docs together. Native exec tasks write only under task.workDir. Quote staged paths, whitelist command formats and constrain output IDs. Do not copy or change schema rules in this repository. No placeholder checksum is silently supplied: standalone JSON requires a checksum; combine calculates the attached file's checksum, and the example publishes only attached-file metadata when given a sequence. Exceptions thrown from helper functions reach users as an opaque InvocationTargetException outside tasks; return a problem message and throw from the closure instead. Record verification and compatibility changes in CHANGELOG.md.
 
 ## Repository map and review
 
-`main.nf` is the runnable example; `modules/*/main.nf` contains reusable processes and the JSON workflow — `create_json`, `strip`, `converter_tests` and `utils`, plus `verify_links` (`FHR_VERIFY_LINKS`, wrapping `bioheaders verify-links` parent checks) and `gff3_validate` (`GFF3_VALIDATE`, wrapping the pinned gff3-validator 0.1.0). The former header-family compatibility modules `modules/combine` (`FHR_COMBINE`) and `modules/convert` (`FHR_CONVERT`) were retired on 2026-11-13 by the issue #29 maintainer decision (option (a)); callers now use the pinned upstream modules directly. `modules/nf-core/fairbioheaders/{combine,convert,validate,verify}` are **byte-identical pinned copies of the upstream nf-core/modules revisions recorded in `modules.json`** (combine `8faff34023`, validate `86e852ef42`, convert `4dc3bc5477`, verify `6fb4f8f1f3`, adopted 2026-11-14 by issue #29 slice 4, which retired the repository's own verify implementation under the same canonical path; never patch the pinned copies — update them only via the procedure in `docs/module-migration.md`; CI checks byte identity). All four carry meta.yml (upstream layout), environment.yml and nf-test tests (`nf-test.config`, `tests/config/`); follow nf-core/modules conventions there. The mixed local layout currently prevents nf-core CLI updates/list/lint here; use the CLI-less update procedure and lint in a clean upstream modules checkout at the recorded revision (docs/module-migration.md); that `modules/local/` layout migration is #7 work since the 2026-11-14 maintainer decision (it pairs with the next toolkit bump, when the container pins are re-evaluated anyway), not #29 work. `subworkflows/attach/main.nf` composes the pinned upstream `FAIRBIOHEADERS_COMBINE`, verify and `FAIRBIOHEADERS_CONVERT` JSON extraction and publishes the upstream input-faithful output names (`<id>.<ext>`, `<id>.json`; the `ext.prefix`/collision rules in `docs/module-migration.md` apply). `workflows/fairbioheaders` is the minimal Dockstore workflow (`.dockstore.yml`). The nf-core modules, the Dockstore workflow and their CI moved from FAIR-bioHeaders-Tools `nextflow/` with history (#21); the upstream alignment is #29. Protein (`.faa`/FHP) coverage and the FHR→FHGFF3→FHP parent-chain fixtures are recorded in CHANGELOG.md. `nextflow.config` configures the example, not importing projects. `environment/` pins the converter runtime. `tests/integration.nf` checks native composition; `tests/run.py` drives positive and rejection cases from an external project, including cases that run the pinned upstream `FAIRBIOHEADERS_CONVERT` (the suite's convert since #29 option (a) retired the compat `FHR_CONVERT`) and assert its plain `ID.<format>` naming and its in-task failure surfaces.
+`main.nf` is the runnable example; `modules/local/*/main.nf` contains reusable processes and the JSON workflow — `create_json`, `strip`, `converter_tests` and `utils`, plus `verify_links` (`FHR_VERIFY_LINKS`, wrapping `bioheaders verify-links` parent checks) and `gff3_validate` (`GFF3_VALIDATE`, wrapping the pinned gff3-validator 0.1.0). The former header-family compatibility modules `modules/combine` (`FHR_COMBINE`) and `modules/convert` (`FHR_CONVERT`) were retired on 2026-11-13 by the issue #29 maintainer decision (option (a)); callers now use the pinned upstream modules directly. `modules/nf-core/fairbioheaders/{combine,convert,validate,verify}` are **byte-identical pinned copies of the upstream nf-core/modules revisions recorded in `modules.json`** (combine, validate and verify at `def10bc21a`; convert at `32d7eadd1f53d15cc203e2a52c4b7b83fb7a1d50` from upstream PR #13819 under David’s explicit 2026-11-19 unmerged-source exception; all retain double-quoted prefix-derived output paths; verify was adopted 2026-11-14 by issue #29 slice 4, which retired the repository's own verify implementation under the same canonical path; never patch the pinned copies — update them only via the procedure in `docs/module-migration.md`; CI checks byte identity). All four carry meta.yml (upstream layout), environment.yml and nf-test tests (`nf-test.config` with `testsDir = "modules/nf-core"`, `tests/config/`); follow nf-core/modules conventions there. Repository-owned modules live under `modules/local/` (#7 decision 6A), keeping `modules/nf-core/` clean; use the CLI-less update procedure and lint in a clean upstream modules checkout at the recorded revision (docs/module-migration.md). `subworkflows/attach/main.nf` composes the pinned upstream `FAIRBIOHEADERS_COMBINE`, verify and `FAIRBIOHEADERS_CONVERT` JSON extraction and publishes the upstream input-faithful output names (`<id>.<ext>`, `<id>.json`; the `ext.prefix`/collision rules in `docs/module-migration.md` apply). `workflows/fairbioheaders` is the minimal Dockstore workflow (`.dockstore.yml`). The nf-core modules, the Dockstore workflow and their CI moved from FAIR-bioHeaders-Tools `nextflow/` with history (#21); the upstream alignment is #29. Protein (`.faa`/FHP) coverage and the FHR→FHGFF3→FHP parent-chain fixtures are recorded in CHANGELOG.md. `nextflow.config` configures the example, not importing projects. `environment/` pins the converter runtime. `tests/integration.nf` checks native composition; `tests/run.py` drives positive and rejection cases from an external project, including cases that run the pinned upstream `FAIRBIOHEADERS_CONVERT` (the suite's convert since #29 option (a) retired the compat `FHR_CONVERT`) and assert its plain `ID.<format>` naming and its in-task failure surfaces.
 
 Read README, CONTRIBUTING, SECURITY and the pipeline guide before changing their contracts. Preserve CRLF fixture bytes and sample IDs. For documentation-only changes, check relative links and examples; rerun pipelines when executable behavior changes. Update CHANGELOG with relevant verification. Keep human-readable citations in Chicago style with DOI links and machine-readable citation metadata distinct from release identifiers.
 
@@ -75,17 +102,14 @@ This repository uses MPL-2.0. Preserve its source notices and keep CITATION.cff 
 **This repository uses MPL-2.0.** Preserve its existing LICENSE and all third-party terms.
 The USDA public-domain notices in companion repositories do not apply here.
 
-**Software (new project-owned code from March 2025 onward):** MPL-2.0 — the family standard
-for new software contributions. David Molik left USDA in February 2025; contributions before
-that date carry public-domain / PDDL-era terms within the United States. The project's
-`LICENSE` file documents the provenance split between these eras. Do not normalize old
-notices to the new license, and do not "clean up" a historical PDDL/public-domain line.
+**New project-owned software:** MPL-2.0. This suite has no USDA provenance
+split; do not import companion repositories' government-work notices.
 
 **Test datasets and generated databases:** ODbL-1.0 (Open Database License) for newly created
 project-owned database collections where the project has authority to grant database rights.
-Reference: <https://opendatacommons.org/licenses/odbl/>. This applies to test snapshot files,
-pipeline example data compilations and derived Nextflow channel-contract metadata where
-the project holds relevant rights.
+Reference: <https://opendatacommons.org/licenses/odbl/>. Apply this only to qualifying
+database compilations where the project holds relevant rights; an individual test snapshot or channel-contract file is not
+automatically a database. Pinned upstream nf-core snapshots retain their terms.
 
 **Database rights versus content rights:** ODbL licenses the structure, curation and
 compilation of a database — not individual sequences, images, articles, books or other
@@ -174,7 +198,7 @@ David Molik on 2026-10-28). Follow them unless a later issue changes them.
   depot Singularity image); pin only a version that exists in all three. Use
   nf-core-style version reporting and nf-test, not exact-version gates. The
   repository image in `environment/` stays only for what BioContainers cannot supply
-  (gff3-validator until bioconda/bioconda-recipes#70098 merges; pytest for the
+  (gff3-validator while its required depot image remains unavailable; pytest for the
   converter tests), then goes.
 - **Name, demo status, Dockstore, in this order.** Rename the repository to
   FAIR-bioHeaders-Nextflow before the first release and before Dockstore registration
@@ -201,7 +225,7 @@ David Molik on 2026-10-28). Follow them unless a later issue changes them.
 
 ### Code review on a PR
 
-When a PR receives code review (human or Copilot):
+When a PR receives code review (human or model):
 
 1. Read the overall review and every inline comment before changing anything.
 2. Make each fix in a **new commit**. Do not amend or force-push over reviewed
@@ -213,5 +237,10 @@ When a PR receives code review (human or Copilot):
 6. Treat optional suggestions as required unless they are genuinely out of
    scope; state why and link a follow-up issue.
 
-Do not push to a repository's main branch or merge a PR without maintainer
-approval.
+Do not push directly to the default branch. PR merges are performed only by a
+human maintainer (agents never merge, per the human-only merges section above);
+adoption and publication keep their separate gates.
+
+## Five-type native handoff (Round15)
+
+Published FHT contract 1.0 belongs to shared v0.7.0; native FHGM model 0.1 belongs to shared v0.8.0 outside the header registry. See docs/FIVE-TYPE-HANDOFF.md for the named runtime lane. The default 0.9.0 pins remain independent and unchanged until actual distributions and approved upstream revisions are verified. Repository-owned attach/strip accept gff3 by reusing existing toolkit commands. Preserve explicit native model opt-in and distinct base/header, checksum, model and feature/biology results. Never relabel candidate receipts as released support.
