@@ -7,14 +7,14 @@
                 "nf-core": {
                     "fairbioheaders/combine": {
                         "branch": "master",
-                        "git_sha": "def10bc21ae4952973f9e07952fc899aa060dfc5",
+                        "git_sha": "29b9008ec11deff8a12e414b1da191ced0d6107e",
                         "installed_by": [
                             "modules"
                         ]
                     },
                     "fairbioheaders/validate": {
                         "branch": "master",
-                        "git_sha": "def10bc21ae4952973f9e07952fc899aa060dfc5",
+                        "git_sha": "29b9008ec11deff8a12e414b1da191ced0d6107e",
                         "installed_by": [
                             "modules"
                         ]
@@ -28,7 +28,7 @@
                     },
                     "fairbioheaders/verify": {
                         "branch": "master",
-                        "git_sha": "def10bc21ae4952973f9e07952fc899aa060dfc5",
+                        "git_sha": "29b9008ec11deff8a12e414b1da191ced0d6107e",
                         "installed_by": [
                             "modules"
                         ]

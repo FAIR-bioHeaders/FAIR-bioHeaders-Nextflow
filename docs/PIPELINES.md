@@ -150,7 +150,7 @@ Modules leave files in their task work directories. The example workflow publish
 
 ## nf-core-style modules
 
-`modules/nf-core/fairbioheaders/` holds the FAIR-bioHeaders modules in nf-core/modules layout (`main.nf`, `meta.yml` with EDAM formats, `environment.yml`, `tests/main.nf.test` and snapshots). All four — `combine`, `validate`, `convert` and (since issue #29 slice 4, 2026-11-14) `verify` — are **pinned copies of the upstream nf-core/modules revisions** recorded in `modules.json` (all four at `def10bc21a`); never patch them locally — repository behavior belongs in repository-owned modules. The full comparison and the update procedure live in [docs/module-migration.md](module-migration.md).
+`modules/nf-core/fairbioheaders/` holds the FAIR-bioHeaders modules in nf-core/modules layout (`main.nf`, `meta.yml` with EDAM formats, `environment.yml`, `tests/main.nf.test` and snapshots). All four — `combine`, `validate`, `convert` and (since issue #29 slice 4, 2026-11-14) `verify` — are **pinned copies of the upstream nf-core/modules revisions** recorded in `modules.json` (combine, validate and verify at merged nf-core/modules `29b9008ec1` since 2026-11-28; **convert retained at the approved exception pin `32d7eadd1f`** — the merged revision drops its safe-prefix validation, which the #45 review requires keeping); never patch them locally — repository behavior belongs in repository-owned modules. The full comparison and the update procedure live in [docs/module-migration.md](module-migration.md).
 
 | Module | Input | Output |
 | --- | --- | --- |
@@ -165,10 +165,15 @@ modules `FHR_COMBINE` (`modules/combine`) and `FHR_CONVERT` (`modules/convert`):
 caller now composes the pinned upstream `FAIRBIOHEADERS_COMBINE`/`FAIRBIOHEADERS_CONVERT`
 directly and publishes their input-faithful names, so **no output file name carries an
 `fhr`/`fhp`/`fhgff3` marker any more**. Two consequences for direct importers: (1) the
-upstream modules do not shell-quote `ext.prefix`/`meta.id`, so **you must constrain
-`meta.id` to safe filenames yourself** (`FHR_ATTACH`/the example already do via
-`isSampleId`), and a prefix containing a space fails in the task as a bare shell parse error
-that does not name the prefix (see [Diagnosing failures](#diagnosing-failures)); (2) `bioheaders combine`/`convert` refuse to overwrite a staged input
+pinned modules **double-quote** prefix-derived output paths since the
+`def10bc21a` pins — a prefix containing a space works (asserted in
+`tests/run.py`); the bare shell-parse-error symptom belongs to the older,
+unquoted pins (see [Diagnosing failures](#diagnosing-failures)). Double quotes do
+NOT neutralize `$(...)`/backticks, and convert's retained `32d7eadd1f` pin
+**rejects** prefixes outside its safe allowlist in script and stub (its
+`unsafe prefix - fails` test pins the behavior), while combine, validate and
+verify impose no in-task restriction — so **you still constrain `meta.id` to
+plain file-name tokens** (`FHR_ATTACH`/the example do via `isSampleId`); (2) `bioheaders combine`/`convert` refuse to overwrite a staged input
 (`FHR: Output must differ from the input files` / `Input and output names are the same,
 set prefix...`), so pick ids where `<id>.<extension>` cannot equal the sequence file's
 own name, or set `ext.prefix`. The upstream COMBINE and VERIFY leave format inference to the
@@ -240,7 +245,7 @@ The minimal Dockstore workflow [workflows/fairbioheaders](../workflows/fairbiohe
 - **Toolkit version:** the modules no longer stop on a version mismatch; each task reports the version it ran on the `versions` topic. Use the modules' BioContainers images (or the pinned environment) for the supported baseline, and upgrade the compatibility contract and tests together before claiming another version.
 - **Checksum mismatch:** verify that no program changed the header, whitespace, line endings or sequence bytes after attachment. Reattach when changing metadata.
 - **Unsafe ID or unsupported format:** use IDs and format values from the README contract. The repository modules quote staged paths and explicitly restrict command formats; the pinned upstream modules rely on Nextflow's interpolation of staged paths, so supply only ID-constrained names and controlled `ext.prefix` values to them.
-- **Spaces or shell characters in `ext.prefix` or an id:** since the 2026-11-18 pin move (nf-core/modules `def10bc21a`) the pinned upstream modules double-quote their prefix-derived output paths, so a prefix with a space works (pinned in `tests/run.py`). Double quotes do not stop `$(...)` or backtick expansion, so keep prefixes to plain file-name tokens. The suite's own entry points (the example, `FHR_ATTACH` and the Dockstore workflow) reject any id that is not letters, digits, dot, underscore or hyphen before a task runs; the older `syntax error near unexpected token ... prefix.verify.txt'` message came from the unquoted redirect of the previous pins.
+- **Spaces or shell characters in `ext.prefix` or an id:** since the 2026-11-18 pin move (nf-core/modules `def10bc21a`) the pinned upstream modules double-quote their prefix-derived output paths, so a prefix with a space works (pinned in `tests/run.py`). Double quotes do not stop `$(...)` or backtick expansion, so keep prefixes to plain file-name tokens. The suite's own entry points (the example, `FHR_ATTACH` and the Dockstore workflow) reject any id that is not letters, digits, dot, underscore or hyphen before a task runs; the older `syntax error near unexpected token ... prefix.verify.txt'` message came from the unquoted redirect of the previous pins. The current pins keep the double quotes; convert remains at `32d7eadd1f` (retained exception, #45 review 2026-11-29), so its safe-prefix allowlist stays enforced in script and stub with a regression test, while combine, validate and verify keep `ext.prefix` values the caller's to constrain.
 - **GFF3 validation failed:** read the findings in the task error or the JSON/HTML report in the task work directory; with `fail_on_errors = false` the reports are emitted instead. An "incomplete" failure means the GFF3 or genome could not be read.
 - **Failed converter tests:** inspect the published `converter-tests/converter-tests.log` and JUnit XML. A checkout whose declared version differs from the installed toolkit is rejected before tests run.
 - **Parent-link verification failed:** read the report (and the task error) for the `derivedFrom` entry that did not match; supply the parent file the header records, recombine the parent if it changed, or set `ext.fail_on_mismatch = false` to survey a batch. An "incomplete" failure means the input or a parent could not be read or validated. A match proves file identity, not translation correctness.

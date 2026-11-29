@@ -1,6 +1,36 @@
 # Capability matrix: module × operation × type × serialization × version
 
-**Approved exact-pin exception — 2026-11-19.** David Molik explicitly approved
+**Pin move 2026-11-28, amended 2026-11-29 (Nextflow #45 review): combine,
+validate and verify move to the merged revision; convert KEEPS the approved
+exception pin.** Combine, validate and verify are now pinned at nf-core/modules
+`29b9008ec11deff8a12e414b1da191ced0d6107e` ([nf-core/modules#13933](https://github.com/nf-core/modules/pull/13933),
+merged 2026-11-28T16:52:01Z), installed with the recorded procedure in
+`docs/module-migration.md`. The
+convert-only exact-pin exception of 2026-11-19 (unmerged PR #13819 head
+`32d7eadd1f53d15cc203e2a52c4b7b83fb7a1d50`, approved by David Molik to repair PR #38 CI)
+is **retained for convert**: the merged `29b9008ec1` convert drops the safe-prefix
+allowlist, and the independent review of #45 (CHANGES_REQUESTED, 2026-11-29) established
+that removal as a regression for direct importers of `FAIRBIOHEADERS_CONVERT`, whose
+`ext.prefix`/`meta.id` values never pass the suite entry points' `isSampleId` gate.
+Revisit when a **merged** nf-core/modules revision carries the validation (the still-open
+#13819). The exception remains convert-only and is not a precedent for any other revision.
+
+Upstream changes pulled in, per module directory:
+
+- combine, validate, verify: none (`def10bc21a..29b9008e` touches no file in
+  their directories; only the recorded revision moves).
+- convert: **not moved**; it stays at `32d7eadd1f…`, whose pinned upstream files
+  carry the safe-prefix allowlist (`[A-Za-z0-9._+][A-Za-z0-9._+ -]*`, not `..`) in
+  script and stub, the `unsafe prefix - fails` regression test, and the
+  Nextflow 26.10.x collision-test log-stream fix. Moving convert to `29b9008ec1`
+  would have dropped that validation (it remains only in still-open
+  nf-core/modules#13819), which the #45 review rejected; nothing in the convert
+  directory changed relative to the pre-move state.
+
+The pinned suites now hold 32 nf-test cases (combine 8, convert 13, validate 7,
+verify 4). No snapshot, container, Conda or toolkit pin changes (toolkit 0.9.0).
+
+**The approved exact-pin exception — 2026-11-19 — remains ACTIVE for convert** (retained by the Nextflow #45 review, 2026-11-29). David Molik explicitly approved
 using the complete convert module from [upstream PR #13819](https://github.com/nf-core/modules/pull/13819)
 at immutable review head `32d7eadd1f53d15cc203e2a52c4b7b83fb7a1d50` to repair
 PR #38 CI, including its safe-prefix restriction. This source was unmerged at
@@ -17,9 +47,9 @@ process failure and now accept the diagnostic on either stdout or stderr.
 
 Local validation: all 13 convert tests passed on each of Nextflow 26.04.6 and
 26.10.4 with nf-test 0.9.5 and toolkit 0.9.0, using native tasks inside the
-verification container. This is separate from the full 32-case Docker-profile
-CI matrix, which must pass before merge. All 29 installed files match their
-recorded immutable upstream blobs.
+verification container. This was separate from the full 32-case Docker-profile
+CI matrix, which had to pass before merge. At that time all 29 installed files
+matched their recorded immutable upstream blobs.
 
 
 Status date: **2026-11-20**. The primary tables retain the named toolkit **0.9.0 pinned baseline**. The separate [five-type native handoff](FIVE-TYPE-HANDOFF.md) records new specification artifacts and explicitly named runtime evidence. This is the honest capability statement of
@@ -82,10 +112,10 @@ Test lanes referenced below (all run in [CI](../.github/workflows/ci.yml)):
 
 | component | path | processes / workflows | provenance | tested by |
 | --- | --- | --- | --- | --- |
-| `FAIRBIOHEADERS_COMBINE` | `modules/nf-core/fairbioheaders/combine` | `FAIRBIOHEADERS_COMBINE` | **pinned upstream** nf-core/modules `def10bc21ae4952973f9e07952fc899aa060dfc5` (`modules.json :: def10bc21ae4952973f9e07952fc899aa060dfc5`); never patch locally | nf-test (8 cases), harness, example, dockstore, guard |
-| `FAIRBIOHEADERS_CONVERT` | `modules/nf-core/fairbioheaders/convert` | `FAIRBIOHEADERS_CONVERT` | **pinned upstream (approved unmerged exception)** `32d7eadd1f53d15cc203e2a52c4b7b83fb7a1d50` (`modules.json :: 32d7eadd1f53d15cc203e2a52c4b7b83fb7a1d50`) | nf-test (13 cases), harness, example (as the aliased `FHR_YAML` publish) |
-| `FAIRBIOHEADERS_VALIDATE` | `modules/nf-core/fairbioheaders/validate` | `FAIRBIOHEADERS_VALIDATE` | **pinned upstream** `def10bc21ae4952973f9e07952fc899aa060dfc5` (`modules.json :: def10bc21ae4952973f9e07952fc899aa060dfc5`) | nf-test (7 cases), harness |
-| `FAIRBIOHEADERS_VERIFY` | `modules/nf-core/fairbioheaders/verify` | `FAIRBIOHEADERS_VERIFY` | **pinned upstream** `def10bc21ae4952973f9e07952fc899aa060dfc5` (`modules.json :: def10bc21ae4952973f9e07952fc899aa060dfc5`), adopted 2026-11-14 by issue #29 slice 4 (`docs/module-migration.md :: verify parity: done 2026-11-14`) | nf-test (4 cases), harness, example, dockstore, guard |
+| `FAIRBIOHEADERS_COMBINE` | `modules/nf-core/fairbioheaders/combine` | `FAIRBIOHEADERS_COMBINE` | **pinned upstream** nf-core/modules `29b9008ec11deff8a12e414b1da191ced0d6107e` (`modules.json :: 29b9008ec11deff8a12e414b1da191ced0d6107e`); never patch locally | nf-test (8 cases), harness, example, dockstore, guard |
+| `FAIRBIOHEADERS_CONVERT` | `modules/nf-core/fairbioheaders/convert` | `FAIRBIOHEADERS_CONVERT` | **pinned upstream (approved unmerged exception retained, #45 review 2026-11-29)** `32d7eadd1f53d15cc203e2a52c4b7b83fb7a1d50` (`modules.json :: 32d7eadd1f53d15cc203e2a52c4b7b83fb7a1d50`); safe-prefix allowlist enforced in script and stub | nf-test (13 cases), harness, example (as the aliased `FHR_YAML` publish) |
+| `FAIRBIOHEADERS_VALIDATE` | `modules/nf-core/fairbioheaders/validate` | `FAIRBIOHEADERS_VALIDATE` | **pinned upstream** `29b9008ec11deff8a12e414b1da191ced0d6107e` (`modules.json :: 29b9008ec11deff8a12e414b1da191ced0d6107e`) | nf-test (7 cases), harness |
+| `FAIRBIOHEADERS_VERIFY` | `modules/nf-core/fairbioheaders/verify` | `FAIRBIOHEADERS_VERIFY` | **pinned upstream** `29b9008ec11deff8a12e414b1da191ced0d6107e` (`modules.json :: 29b9008ec11deff8a12e414b1da191ced0d6107e`), adopted 2026-11-14 by issue #29 slice 4 (`docs/module-migration.md :: verify parity: done 2026-11-14`) | nf-test (4 cases), harness, example, dockstore, guard |
 | `FHR_CREATE_JSON` | `modules/local/create_json` | `FHR_CREATE_JSON` (wraps `FHR_WRITE_JSON`, then the pinned `FAIRBIOHEADERS_VALIDATE` as `VALIDATE_CREATED_JSON`) | repository-owned | harness (integration, FHP compose, FHR/FHP rejections), example |
 | `FHR_STRIP` | `modules/local/strip` | `FHR_STRIP` | repository-owned | harness (integration bytes, FHP bytes) |
 | `FHR_VERIFY_LINKS` | `modules/local/verify_links` | `FHR_VERIFY_LINKS` | repository-owned (wraps `bioheaders verify-links`) | harness (match/mismatch/unchecked/chain), example |
@@ -182,10 +212,10 @@ nextflow_nextflow_version_directive = >=26.04.6
 nextflow_dual_leg = 26.10.4
 nextflow_dist_sha256 = 182a63c74074e2dc7956ffa3c8cd59de952ed2c44394e21faf5e1736b945444c
 nf_test = 0.9.5
-upstream_pin(combine) = def10bc21ae4952973f9e07952fc899aa060dfc5
-upstream_pin(validate) = def10bc21ae4952973f9e07952fc899aa060dfc5
+upstream_pin(combine) = 29b9008ec11deff8a12e414b1da191ced0d6107e
+upstream_pin(validate) = 29b9008ec11deff8a12e414b1da191ced0d6107e
 upstream_pin(convert) = 32d7eadd1f53d15cc203e2a52c4b7b83fb7a1d50
-upstream_pin(verify) = def10bc21ae4952973f9e07952fc899aa060dfc5
+upstream_pin(verify) = 29b9008ec11deff8a12e414b1da191ced0d6107e
 ```
 
 | axis | pinned / exercised value | evidence |
@@ -219,8 +249,13 @@ document; each names its owner.
    (`docs/module-migration.md :: The two red assertions are not snapshot tests`). This
    historical matrix described the original failure. PR #38 now updates only the
    complete convert pin through David’s exact-source exception; the two
-   stream-tolerant assertions and new unsafe-prefix test bring the inventory to 32.
-   Full two-engine Docker-profile CI remains required before merge.
+   stream-tolerant assertions and new unsafe-prefix test brought the inventory to 32.
+   **2026-11-28 move, amended 2026-11-29:** the stream-tolerant assertions
+   merged upstream as nf-core/modules#13933 (`29b9008ec1`), which combine,
+   validate and verify now pin to; that merged convert DROPS the safe-prefix
+   allowlist and its test (still only in open #13819), so the #45 review
+   RETAINED the exception for convert. Final state: three modules at
+   `29b9008ec1`, convert at `32d7eadd1f…`, inventory 32 (convert 13).
 4. **Test-lane asymmetry.** The four pinned upstream modules carry nf-test; the
    repository-owned modules (`verify_links`, `gff3_validate`, `strip`, `create_json`,
    `converter_tests`, `utils`) carry **no nf-test** and are covered only by the
