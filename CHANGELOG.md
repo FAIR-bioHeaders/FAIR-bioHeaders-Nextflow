@@ -2,24 +2,30 @@
 
 ## Unreleased
 
-### Pinned modules return to one merged revision (2026-11-28)
+### Pinned modules updated; convert keeps the safe-prefix exception (2026-11-28, amended 2026-11-29)
 
-- **All four pinned modules move to nf-core/modules `29b9008ec11deff8a12e414b1da191ced0d6107e`
-  (CHANGED).** That is the merge of nf-core/modules#13933 ("fairbioheaders/convert:
-  accept the name-collision message on stderr", 2026-11-28T16:52:01Z). Combine,
-  validate, convert and verify were installed together with the recorded CLI-less
-  procedure in `docs/module-migration.md`; no pinned file was edited by hand.
+- **Combine, validate and verify move to nf-core/modules
+  `29b9008ec11deff8a12e414b1da191ced0d6107e` (CHANGED); convert stays at the
+  approved exception pin `32d7eadd1f…`.** The new revision is the merge of
+  nf-core/modules#13933 ("fairbioheaders/convert: accept the name-collision
+  message on stderr", 2026-11-28T16:52:01Z). The three modules were installed with
+  the recorded CLI-less procedure in `docs/module-migration.md`; no pinned file
+  was edited by hand.
 - Upstream changes pulled in: combine, validate and verify have no file changes
   since `def10bc21a` (only the recorded revision moves). Convert's two collision
   tests now accept the diagnostic on stdout or stderr (the Nextflow 26.10.x stream
   fix); nothing else changed since `def10bc21a`.
-- This ends the convert-only exception pin to unmerged PR #13819 head
-  `32d7eadd1f…` (2026-11-19). Relative to that head, the merged convert drops the
-  safe-prefix allowlist and its `unsafe prefix - fails` test, which remain in the
-  still-open #13819. The example, `FHR_ATTACH` and the Dockstore workflow already
-  reject ids outside `isSampleId` before a task runs, so the suite's outputs and
-  contracts do not change; direct importers must constrain their own `ext.prefix`.
-- The pinned suites now hold 31 nf-test cases (convert 12). No snapshot, container,
+- The convert-only exception pin to unmerged PR #13819 head `32d7eadd1f…`
+  (2026-11-19) is RETAINED. The independent review of #45 (CHANGES_REQUESTED,
+  2026-11-29) established that the merged convert's dropped safe-prefix allowlist
+  is a security regression for direct importers of `FAIRBIOHEADERS_CONVERT`:
+  their `ext.prefix`/`meta.id` values bypass the suite entry points' `isSampleId`
+  gates, and no merged upstream revision carries the validation (still open in
+  #13819). Convert therefore keeps the allowlist, its `unsafe prefix - fails`
+  test and the 26.10.x stream-tolerant collision assertions exactly as pinned
+  before the move. Revisit when a merged nf-core/modules revision preserves the
+  guard. The exception stays convert-only, not a precedent.
+- The pinned suites now hold 32 nf-test cases (convert 13). No snapshot, container,
   Conda or toolkit (0.9.0) pin changes. Provenance table, capability matrix, AGENTS,
   README and PIPELINES updated.
 - Verification at this head: `python3 scripts/check_upstream_modules.py` (all 29

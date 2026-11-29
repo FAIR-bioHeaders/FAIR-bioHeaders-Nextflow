@@ -1,32 +1,33 @@
 # Capability matrix: module × operation × type × serialization × version
 
-**Pin move 2026-11-28: all four modules return to one merged revision.**
-Combine, validate, convert and verify are now pinned together at nf-core/modules
+**Pin move 2026-11-28, amended 2026-11-29 (Nextflow #45 review): combine,
+validate and verify move to the merged revision; convert KEEPS the approved
+exception pin.** Combine, validate and verify are now pinned at nf-core/modules
 `29b9008ec11deff8a12e414b1da191ced0d6107e` ([nf-core/modules#13933](https://github.com/nf-core/modules/pull/13933),
 merged 2026-11-28T16:52:01Z), installed with the recorded procedure in
-`docs/module-migration.md`. This
-ends the convert-only exact-pin exception of 2026-11-19 (unmerged PR #13819 head
-`32d7eadd1f53d15cc203e2a52c4b7b83fb7a1d50`, approved by David Molik to repair PR #38 CI); that
-exception is kept below as history and is not a precedent for any other revision.
+`docs/module-migration.md`. The
+convert-only exact-pin exception of 2026-11-19 (unmerged PR #13819 head
+`32d7eadd1f53d15cc203e2a52c4b7b83fb7a1d50`, approved by David Molik to repair PR #38 CI)
+is **retained for convert**: the merged `29b9008ec1` convert drops the safe-prefix
+allowlist, and the independent review of #45 (CHANGES_REQUESTED, 2026-11-29) established
+that removal as a regression for direct importers of `FAIRBIOHEADERS_CONVERT`, whose
+`ext.prefix`/`meta.id` values never pass the suite entry points' `isSampleId` gate.
+Revisit when a **merged** nf-core/modules revision carries the validation (the still-open
+#13819). The exception remains convert-only and is not a precedent for any other revision.
 
 Upstream changes pulled in, per module directory:
 
 - combine, validate, verify: none (`def10bc21a..29b9008e` touches no file in
   their directories; only the recorded revision moves).
-- convert, relative to the former `def10bc21a` merged base: the two collision tests
-  now accept the `Input and output names are the same` diagnostic on stdout **or**
-  stderr (both still require process failure). This is the Nextflow 26.10.x
-  log-stream fix; nothing else in the directory changed.
-- convert, relative to the exception head it replaces: the safe-prefix allowlist
-  (`[A-Za-z0-9._+][A-Za-z0-9._+ -]*`, not `..`) in script and stub and its
-  `unsafe prefix - fails` test are **not** in the merged revision; they remain in
-  still-open nf-core/modules#13819. Convert again double-quotes, but does not
-  restrict, its prefix. The suite's own callers are unaffected: the example,
-  `FHR_ATTACH` and the Dockstore workflow already reject every id that is not
-  `isSampleId` before a task runs. Direct importers that set `ext.prefix` must
-  constrain it themselves, as for combine, validate and verify.
+- convert: **not moved**; it stays at `32d7eadd1f…`, whose pinned upstream files
+  carry the safe-prefix allowlist (`[A-Za-z0-9._+][A-Za-z0-9._+ -]*`, not `..`) in
+  script and stub, the `unsafe prefix - fails` regression test, and the
+  Nextflow 26.10.x collision-test log-stream fix. Moving convert to `29b9008ec1`
+  would have dropped that validation (it remains only in still-open
+  nf-core/modules#13819), which the #45 review rejected; nothing in the convert
+  directory changed relative to the pre-move state.
 
-The pinned suites now hold 31 nf-test cases (combine 8, convert 12, validate 7,
+The pinned suites now hold 32 nf-test cases (combine 8, convert 13, validate 7,
 verify 4). No snapshot, container, Conda or toolkit pin changes (toolkit 0.9.0).
 
 **Historical: approved exact-pin exception — 2026-11-19 (superseded 2026-11-28).** David Molik explicitly approved
@@ -97,7 +98,7 @@ Test lanes referenced below (all run in [CI](../.github/workflows/ci.yml)):
 
 - **nf-test** — `nf-test test --profile docker --ci` over the four pinned upstream
   suites, matrix over Nextflow 26.04.6 and 26.10.4 (`.github/workflows/ci.yml ::
-  nxf_version: ['26.04.6', '26.10.4']`). 31 tests total.
+  nxf_version: ['26.04.6', '26.10.4']`). 32 tests total.
 - **harness** — `python tests/run.py` (job `test`): positive and rejection pipeline runs
   from an external project against the hash-locked native environment.
 - **example** — `nextflow run main.nf -profile docker` steps
@@ -112,7 +113,7 @@ Test lanes referenced below (all run in [CI](../.github/workflows/ci.yml)):
 | component | path | processes / workflows | provenance | tested by |
 | --- | --- | --- | --- | --- |
 | `FAIRBIOHEADERS_COMBINE` | `modules/nf-core/fairbioheaders/combine` | `FAIRBIOHEADERS_COMBINE` | **pinned upstream** nf-core/modules `29b9008ec11deff8a12e414b1da191ced0d6107e` (`modules.json :: 29b9008ec11deff8a12e414b1da191ced0d6107e`); never patch locally | nf-test (8 cases), harness, example, dockstore, guard |
-| `FAIRBIOHEADERS_CONVERT` | `modules/nf-core/fairbioheaders/convert` | `FAIRBIOHEADERS_CONVERT` | **pinned upstream** `29b9008ec11deff8a12e414b1da191ced0d6107e` (`modules.json :: 29b9008ec11deff8a12e414b1da191ced0d6107e`) | nf-test (12 cases), harness, example (as the aliased `FHR_YAML` publish) |
+| `FAIRBIOHEADERS_CONVERT` | `modules/nf-core/fairbioheaders/convert` | `FAIRBIOHEADERS_CONVERT` | **pinned upstream (approved unmerged exception retained, #45 review 2026-11-29)** `32d7eadd1f53d15cc203e2a52c4b7b83fb7a1d50` (`modules.json :: 32d7eadd1f53d15cc203e2a52c4b7b83fb7a1d50`); safe-prefix allowlist enforced in script and stub | nf-test (13 cases), harness, example (as the aliased `FHR_YAML` publish) |
 | `FAIRBIOHEADERS_VALIDATE` | `modules/nf-core/fairbioheaders/validate` | `FAIRBIOHEADERS_VALIDATE` | **pinned upstream** `29b9008ec11deff8a12e414b1da191ced0d6107e` (`modules.json :: 29b9008ec11deff8a12e414b1da191ced0d6107e`) | nf-test (7 cases), harness |
 | `FAIRBIOHEADERS_VERIFY` | `modules/nf-core/fairbioheaders/verify` | `FAIRBIOHEADERS_VERIFY` | **pinned upstream** `29b9008ec11deff8a12e414b1da191ced0d6107e` (`modules.json :: 29b9008ec11deff8a12e414b1da191ced0d6107e`), adopted 2026-11-14 by issue #29 slice 4 (`docs/module-migration.md :: verify parity: done 2026-11-14`) | nf-test (4 cases), harness, example, dockstore, guard |
 | `FHR_CREATE_JSON` | `modules/local/create_json` | `FHR_CREATE_JSON` (wraps `FHR_WRITE_JSON`, then the pinned `FAIRBIOHEADERS_VALIDATE` as `VALIDATE_CREATED_JSON`) | repository-owned | harness (integration, FHP compose, FHR/FHP rejections), example |
@@ -213,7 +214,7 @@ nextflow_dist_sha256 = 182a63c74074e2dc7956ffa3c8cd59de952ed2c44394e21faf5e1736b
 nf_test = 0.9.5
 upstream_pin(combine) = 29b9008ec11deff8a12e414b1da191ced0d6107e
 upstream_pin(validate) = 29b9008ec11deff8a12e414b1da191ced0d6107e
-upstream_pin(convert) = 29b9008ec11deff8a12e414b1da191ced0d6107e
+upstream_pin(convert) = 32d7eadd1f53d15cc203e2a52c4b7b83fb7a1d50
 upstream_pin(verify) = 29b9008ec11deff8a12e414b1da191ced0d6107e
 ```
 

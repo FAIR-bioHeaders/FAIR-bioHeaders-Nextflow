@@ -21,7 +21,7 @@
                     },
                     "fairbioheaders/convert": {
                         "branch": "master",
-                        "git_sha": "29b9008ec11deff8a12e414b1da191ced0d6107e",
+                        "git_sha": "32d7eadd1f53d15cc203e2a52c4b7b83fb7a1d50",
                         "installed_by": [
                             "modules"
                         ]
