@@ -11,10 +11,10 @@
   message on stderr", 2026-11-28T16:52:01Z). The three modules were installed with
   the recorded CLI-less procedure in `docs/module-migration.md`; no pinned file
   was edited by hand.
-- Upstream changes pulled in: combine, validate and verify have no file changes
-  since `def10bc21a` (only the recorded revision moves). Convert's two collision
-  tests now accept the diagnostic on stdout or stderr (the Nextflow 26.10.x stream
-  fix); nothing else changed since `def10bc21a`.
+- Upstream changes pulled in: none for file content at all. Combine, validate
+  and verify have no file changes since `def10bc21a` (only the recorded revision
+  moves); convert does not move, so its collision-test stream fix and safe-prefix
+  allowlist are RETAINED exactly as pinned since 2026-11-19 — not newly pulled in.
 - The convert-only exception pin to unmerged PR #13819 head `32d7eadd1f…`
   (2026-11-19) is RETAINED. The independent review of #45 (CHANGES_REQUESTED,
   2026-11-29) established that the merged convert's dropped safe-prefix allowlist

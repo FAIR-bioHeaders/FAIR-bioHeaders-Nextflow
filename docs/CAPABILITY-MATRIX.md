@@ -30,7 +30,7 @@ Upstream changes pulled in, per module directory:
 The pinned suites now hold 32 nf-test cases (combine 8, convert 13, validate 7,
 verify 4). No snapshot, container, Conda or toolkit pin changes (toolkit 0.9.0).
 
-**Historical: approved exact-pin exception — 2026-11-19 (superseded 2026-11-28).** David Molik explicitly approved
+**The approved exact-pin exception — 2026-11-19 — remains ACTIVE for convert** (retained by the Nextflow #45 review, 2026-11-29). David Molik explicitly approved
 using the complete convert module from [upstream PR #13819](https://github.com/nf-core/modules/pull/13819)
 at immutable review head `32d7eadd1f53d15cc203e2a52c4b7b83fb7a1d50` to repair
 PR #38 CI, including its safe-prefix restriction. This source was unmerged at
@@ -250,10 +250,12 @@ document; each names its owner.
    historical matrix described the original failure. PR #38 now updates only the
    complete convert pin through David’s exact-source exception; the two
    stream-tolerant assertions and new unsafe-prefix test brought the inventory to 32.
-   **Closed 2026-11-28:** all four pins moved to merged nf-core/modules
-   `29b9008ec1` (nf-core/modules#13933, the stream-tolerant assertions alone),
-   ending the exception; the unsafe-prefix test is not in that revision, so the
-   inventory is 31.
+   **2026-11-28 move, amended 2026-11-29:** the stream-tolerant assertions
+   merged upstream as nf-core/modules#13933 (`29b9008ec1`), which combine,
+   validate and verify now pin to; that merged convert DROPS the safe-prefix
+   allowlist and its test (still only in open #13819), so the #45 review
+   RETAINED the exception for convert. Final state: three modules at
+   `29b9008ec1`, convert at `32d7eadd1f…`, inventory 32 (convert 13).
 4. **Test-lane asymmetry.** The four pinned upstream modules carry nf-test; the
    repository-owned modules (`verify_links`, `gff3_validate`, `strip`, `create_json`,
    `converter_tests`, `utils`) carry **no nf-test** and are covered only by the

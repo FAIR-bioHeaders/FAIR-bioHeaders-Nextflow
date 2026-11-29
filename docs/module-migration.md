@@ -1029,9 +1029,13 @@ current upstream naming (option (a)). Filing it is a maintainer action.
   be silenced by editing the pinned test, by skipping the two cases, or by making the leg
   advisory. Bumping the supported baseline to 26.10.4 would *not* fix it either — the same
   assertion fails under that engine regardless of which baseline is called supported.
-  **Closed 2026-11-28:** the stream-tolerant assertions merged upstream on their own as
-  nf-core/modules#13933 (`29b9008ec11deff8a12e414b1da191ced0d6107e`), and all four modules now sit at that
-  merged revision through the recorded procedure, ending the exception.
+  **2026-11-28, amended 2026-11-29:** the stream-tolerant assertions merged upstream as
+  nf-core/modules#13933 (`29b9008ec11deff8a12e414b1da191ced0d6107e`) and combine, validate and
+  verify now sit at that merged revision through the recorded procedure. The exception was NOT
+  ended for convert: the merged revision carries only the stream fix, not the safe-prefix
+  allowlist and its regression test (still only in open #13819), so the independent review of
+  #45 (CHANGES_REQUESTED, 2026-11-29) retained convert at `32d7eadd1f…` until a merged
+  upstream revision preserves the validation.
 - **The layout migration is #7's now** (decision 6A, 2026-11-14): moving `modules/*` →
   `modules/local/` plus every importer path is what makes `nf-core modules update`,
   `list local` and `lint` usable in this repository, and it pairs with the next toolkit bump

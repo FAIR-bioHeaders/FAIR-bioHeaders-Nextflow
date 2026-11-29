@@ -165,10 +165,15 @@ modules `FHR_COMBINE` (`modules/combine`) and `FHR_CONVERT` (`modules/convert`):
 caller now composes the pinned upstream `FAIRBIOHEADERS_COMBINE`/`FAIRBIOHEADERS_CONVERT`
 directly and publishes their input-faithful names, so **no output file name carries an
 `fhr`/`fhp`/`fhgff3` marker any more**. Two consequences for direct importers: (1) the
-upstream modules do not shell-quote `ext.prefix`/`meta.id`, so **you must constrain
-`meta.id` to safe filenames yourself** (`FHR_ATTACH`/the example already do via
-`isSampleId`), and a prefix containing a space fails in the task as a bare shell parse error
-that does not name the prefix (see [Diagnosing failures](#diagnosing-failures)); (2) `bioheaders combine`/`convert` refuse to overwrite a staged input
+pinned modules **double-quote** prefix-derived output paths since the
+`def10bc21a` pins — a prefix containing a space works (asserted in
+`tests/run.py`); the bare shell-parse-error symptom belongs to the older,
+unquoted pins (see [Diagnosing failures](#diagnosing-failures)). Double quotes do
+NOT neutralize `$(...)`/backticks, and convert's retained `32d7eadd1f` pin
+**rejects** prefixes outside its safe allowlist in script and stub (its
+`unsafe prefix - fails` test pins the behavior), while combine, validate and
+verify impose no in-task restriction — so **you still constrain `meta.id` to
+plain file-name tokens** (`FHR_ATTACH`/the example do via `isSampleId`); (2) `bioheaders combine`/`convert` refuse to overwrite a staged input
 (`FHR: Output must differ from the input files` / `Input and output names are the same,
 set prefix...`), so pick ids where `<id>.<extension>` cannot equal the sequence file's
 own name, or set `ext.prefix`. The upstream COMBINE and VERIFY leave format inference to the
