@@ -563,16 +563,20 @@ their own contract; this suite no longer ships either.
 
 **Migration note for importers of the retired local `FAIRBIOHEADERS_VERIFY`** — the include
 path is unchanged (`modules/nf-core/fairbioheaders/verify/main`); the file behind it is now
-the pinned upstream module at `6fb4f8f1`. The input/output tuples and the default report name
+the pinned upstream module (adopted at its merge commit `6fb4f8f1` on 2026-11-14; recorded at
+merged `29b9008ec11deff8a12e414b1da191ced0d6107e` since 2026-11-28 — the guard confirms the
+blobs are unchanged between those revisions). The input/output tuples and the default report name
 `ID.verify.txt` are preserved, so call sites keep working. Three observable changes: (1) the
 module no longer passes `--type` — the toolkit infers the format from the extension and
 **rejects unknown extensions** (`FHR: Unsupported file extension: <name>`) where the local
 module forced anything non-GFA/GFF3 to FASTA; (2) the container is the Seqera Wave image (plus
 the `community-cr-prod` blob for Singularity) instead of the BioContainers/Galaxy-depot pair —
 offline registry allowlists must include `community.wave.seqera.io` (already true since slice 1
-for combine/validate/convert); (3) the prefix is not shell-quoted, so callers that set
-`ext.prefix` or pass unvalidated `meta.id` values must constrain them, as for the other three
-pinned modules.
+for combine/validate/convert); (3) prefix-derived output paths have been
+double-quoted since the `def10bc21a` pins (a spaced prefix works; `$(...)`/backticks still
+expand), so callers that set `ext.prefix` or pass unvalidated `meta.id` values must constrain
+them — as for combine and validate; convert's retained `32d7eadd1f…` pin additionally rejects
+unsafe prefixes in-task.
 
 ## Containers and conda pins (reconciled)
 
