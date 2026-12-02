@@ -181,6 +181,7 @@ jobs:
           # nf-core/modules revision adopted via docs/module-migration.md, never an in-place
           # edit here. This lane passing must never be read as upstream promotion to 0.13.1.
           up_version="$(sed -n 's/.*bioconda::fair-bioheaders=\([0-9][0-9.]*\)".*/\1/p' modules/nf-core/fairbioheaders/combine/environment.yml)"
+          test -n "$up_version"
           test "$up_version" = 0.9.0
           for module in combine validate convert verify; do
             grep -q "bioconda::fair-bioheaders=$up_version" "modules/nf-core/fairbioheaders/$module/environment.yml"
@@ -192,7 +193,8 @@ jobs:
           # (env.CONVERTER_COMMIT, whose release carries that wheel) must all agree.
           # Evidence for 0.13.1 artifact identity and installed execution:
           # docs/receipts/default-0131-artifacts-20261202.json.
-          repo_version="$(sed -n 's/.*bioconda::fair-bioheaders=\([0-9][0-9.]*\)".*/\1/p' modules/local/strip/environment.yml)"
+          repo_version="$(sed -n 's/.*bioconda::fair-bioheaders=\([0-9][0-9.]*\).*/\1/p' modules/local/strip/environment.yml)"
+          test -n "$repo_version"
           test "$repo_version" = 0.13.1
           for module in modules/local/strip modules/local/verify_links; do
             grep -q "^ *- bioconda::fair-bioheaders=$repo_version$" "$module/environment.yml"
