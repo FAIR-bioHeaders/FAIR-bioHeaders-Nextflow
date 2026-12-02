@@ -10,7 +10,9 @@
   `modules/local/converter_tests/environment.yml`, the hash-locked
   `environment/requirements.in`/`.txt` wheel URL (minimal edit: URL plus its
   two hash occurrences; the 0.9.0 and 0.13.1 wheels declare identical
-  dependency ranges, so every transitive pin is unchanged) and the CI
+  dependency ranges, so every transitive pin is unchanged; the re-resolution
+  uses the committed `environment/constraints.txt` and the exact command
+  recorded at the top of the lock) and the CI
   converter checkout (tag v0.13.1 → commit
   `531d98ea742277b1ec391c646f2d32d94f520b56`). The four pinned **upstream**
   modules remain **0.9.0** — their 29 files are byte-unchanged
