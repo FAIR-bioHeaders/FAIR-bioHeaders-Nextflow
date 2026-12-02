@@ -4,5 +4,8 @@
 jsonschema[format]==4.26.0
 PyYAML==6.0.3
 pytest==9.1.1
-https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools/releases/download/v0.9.0/fair_bioheaders-0.9.0-py3-none-any.whl#sha256=296d9b01eb9949a19a845a77fbbe0bd53ad17405c5a87913204c48b246cd0d28
+https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools/releases/download/v0.13.1/fair_bioheaders-0.13.1-py3-none-any.whl#sha256=9f600347711ee771c8bc8f8e545438c255685736206b1342413b16076da20a45
 gff3-validator==0.1.0
+# The converter-test lane runs the toolkit pytest suite; 0.13.1 added tests/dcmi_test.py,
+# whose declared dev dependency is rdflib >=7.1,<8 (FAIR-bioHeaders-Tools pyproject).
+rdflib==7.6.0
