@@ -1,9 +1,10 @@
 # Operator and integration guide
 
 This is a DSL2 composition suite, not a schema authority or another validator.
-The default reproducible environment uses toolkit 0.9.0 and validator 0.1.0;
-the separate [five-type handoff](FIVE-TYPE-HANDOFF.md) records actual 0.13.1
-preparation, not an automatic Conda/BioContainers repin.
+The default reproducible environment uses toolkit 0.13.1 in the repository-owned
+lanes (validator 0.1.0); the four pinned upstream modules keep the 0.9.0 lane
+until a merged nf-core revision is adopted (docs/module-migration.md). Exact
+artifact identities and installed execution: docs/receipts/default-0131-artifacts-20261202.json.
 
 Use Java 21, Nextflow 26.04.6 and the hash-locked Python 3.13 environment in the
 [README installation](../README.md#run-the-example). The second nf-test baseline
