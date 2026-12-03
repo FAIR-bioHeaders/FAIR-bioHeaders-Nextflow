@@ -21,6 +21,13 @@
   exists and the static archive is never treated as one.
 - CI: `.github/workflows/compat-harness.yml` (self-check on ubuntu-native,
   receipts uploaded; NOT_RUN assertion kept honest).
+- Review round 1 (PR #51, GPT independent review, two P2s): candidate
+  selection is now strict (exactly one candidate or explicit `--self-check`;
+  conflicts/omissions abort before any run), CLI candidates are preflighted
+  for every invoked entry point with receipt-recorded hashes and a PATH
+  constrained to `candidate-dir:/usr/bin:/bin` (no host fallback), and
+  `tests/compat/test_candidate_selection.py` drives the negative boundary
+  as subprocess controls, in CI.
 
 
 

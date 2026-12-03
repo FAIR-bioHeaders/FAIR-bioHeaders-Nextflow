@@ -54,6 +54,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+# Entry points the case set actually invokes (COMBINE/VERIFY/CONVERT/
+# VERIFY_LINKS -> bioheaders; STRIP -> fhr-fasta-strip). A candidate CLI
+# directory must supply ALL of them as executable files; nothing may be
+# silently resolved from the host PATH.
+REQUIRED_ENTRYPOINTS = ("bioheaders", "fhr-fasta-strip")
 BASELINE_CONTAINER = "quay.io/biocontainers/fair-bioheaders:0.13.1--pyhdfd78af_0"
 PROCESSES = ("FAIRBIOHEADERS_COMBINE", "FAIRBIOHEADERS_VERIFY", "FAIRBIOHEADERS_CONVERT",
              "FHR_STRIP", "FHR_VERIFY_LINKS")
@@ -179,7 +184,11 @@ def run_case(rundir: Path, case: str, params: dict, container, cli_dir, nextflow
     env = dict(os.environ)
     env.setdefault("NXF_ANSI_LOG", "false")
     if cli_dir:
-        env["PATH"] = f"{cli_dir}{os.pathsep}{env['PATH']}"
+        # Candidate CLI lanes resolve the entry points ONLY from the supplied
+        # directory plus the minimal system paths Nextflow itself needs;
+        # host-installed bioheaders aliases can never shadow a missing
+        # candidate entry point (finding 2).
+        env["PATH"] = f"{cli_dir}{os.pathsep}/usr/bin{os.pathsep}/bin"
     proc = subprocess.run(argv, cwd=ROOT, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     obs = observe(rundir)
     obs["returncode"] = proc.returncode
@@ -269,12 +278,18 @@ def identity(container, cli_dir, kind) -> dict:
                              capture_output=True, text=True, timeout=600)
         ident["toolkit_version"] = (ver.stdout + ver.stderr).strip()[:120]
     if cli_dir:
+        ident["entrypoint_sha256"] = {}
+        for e in REQUIRED_ENTRYPOINTS:
+            f = Path(cli_dir) / e
+            if not f.is_file():
+                raise SystemExit(f"internal error: entry point vanished after preflight: {f}")
+            ident["entrypoint_sha256"][e] = sha256(f)
         bio = Path(cli_dir) / "bioheaders"
         ident["cli_path"] = str(bio)
-        if bio.exists():
-            ident["cli_sha256"] = sha256(bio)
-            ver = subprocess.run([str(bio), "--version"], capture_output=True, text=True, timeout=120)
-            ident["toolkit_version"] = (ver.stdout + ver.stderr).strip()[:120]
+        ver = subprocess.run([str(bio), "--version"], capture_output=True, text=True, timeout=120)
+        if ver.returncode != 0:
+            raise SystemExit(f"candidate `bioheaders --version` failed: {ver.stderr[:160]}")
+        ident["toolkit_version"] = (ver.stdout + ver.stderr).strip()[:120]
         if kind == "rust-cli":
             ident["core_abi"] = "not exposed by the CLI surface; recorded, never assumed"
     return ident
@@ -291,6 +306,36 @@ def main() -> int:
     ap.add_argument("--outdir", required=True, type=Path)
     ap.add_argument("--self-check", action="store_true", help="baseline lane only (CI smoke mode)")
     args = ap.parse_args()
+
+    # Review finding 1 (PR #51): exactly one candidate, or explicit
+    # --self-check. No silent baseline-only success, no precedence between
+    # candidate flags.
+    supplied = [name for name, val in (
+        ("--candidate-container", args.candidate_container),
+        ("--candidate-cli-dir", args.candidate_cli_dir),
+        ("--candidate-rust-cli", args.candidate_rust_cli),
+    ) if val]
+    if args.self_check and supplied:
+        ap.error("--self-check runs the baseline lane only and cannot be combined with a candidate " + ", ".join(supplied))
+    if not args.self_check and not supplied:
+        ap.error("no candidate supplied: pass exactly one of --candidate-container / --candidate-cli-dir / "
+                 "--candidate-rust-cli, or run --self-check for the baseline-only mode")
+    if len(supplied) > 1:
+        ap.error("candidate selections are mutually exclusive, got: " + ", ".join(supplied))
+
+    # Review finding 2: preflight candidate executables BEFORE any run; a
+    # missing or partial directory must abort, never fall back to host tools.
+    if args.candidate_cli_dir or args.candidate_rust_cli:
+        cli = Path(args.candidate_cli_dir or args.candidate_rust_cli)
+        if not cli.is_dir():
+            ap.error(f"candidate directory does not exist: {cli}")
+        missing = [e for e in REQUIRED_ENTRYPOINTS if not (cli / e).is_file()]
+        nonexec = [e for e in REQUIRED_ENTRYPOINTS
+                   if (cli / e).is_file() and not os.access(cli / e, os.X_OK)]
+        if missing or nonexec:
+            ap.error("candidate directory must contain every entry point the modules invoke "
+                     f"{list(REQUIRED_ENTRYPOINTS)}; missing: {missing or '-'}, not executable: {nonexec or '-'} "
+                     f"(refusing to fall back to host PATH)")
 
     args.outdir.mkdir(parents=True, exist_ok=True)
     workroot = Path(tempfile.mkdtemp(prefix="nfcand-", dir=str(args.outdir)))
@@ -357,16 +402,10 @@ def main() -> int:
                 failures.append(f"candidate/{case}: observable behaviour differs from the accepted baseline")
 
     if args.candidate_rust_cli:
-        p = Path(args.candidate_rust_cli)
-        ok = p.is_dir() and (p / "bioheaders").is_file() and os.access(p / "bioheaders", os.X_OK)
-        rust = {"status": "RUN" if ok else "NOT_RUN",
-                "supplied": str(p),
-                "usable_executable": ok}
-        if not ok:
-            rust["prerequisite"] = ("a directory containing an executable `bioheaders` (plus fhr-*-strip "
-                                    "entry points) implemented natively in Rust; none exists: the Rust core "
-                                    "ships libraries and a static archive only (a static library is not an "
-                                    "executable and is never substituted)")
+        # Preflight above already proved the directory usable or aborted; the
+        # rust candidate lane therefore ran as `candidate`.
+        rust = {"status": "RUN", "path": str(Path(args.candidate_rust_cli).resolve()),
+                "note": "executed as the candidate lane against the same case set"}
     else:
         rust = {"status": "NOT_RUN",
                 "prerequisite": ("--candidate-rust-cli BIN-DIR with a native Rust `bioheaders` executable: no such "

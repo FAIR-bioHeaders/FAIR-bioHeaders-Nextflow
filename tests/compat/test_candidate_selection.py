@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+"""Negative controls for the candidate acceptance boundary (PR #51 review).
+
+Drives the REAL run_compat.py CLI as a subprocess; every case must fail
+BEFORE any Nextflow work starts (validation precedes execution), which the
+tests also assert by checking that no receipt/gate files were produced. A
+bogus --nextflow path is passed everywhere: reaching it would surface as a
+different failure mode than the expected argument/preflight error.
+"""
+
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HARNESS = Path(__file__).resolve().parent / "run_compat.py"
+
+
+def invoke(args, env_extra=None):
+    with tempfile.TemporaryDirectory() as td:
+        outdir = Path(td) / "out"
+        env = dict(os.environ)
+        if env_extra:
+            env.update(env_extra)
+        proc = subprocess.run(
+            [sys.executable, str(HARNESS), "--nextflow", "/nonexistent/nextflow",
+             "--outdir", str(outdir), *args],
+            capture_output=True, text=True, env=env, timeout=120,
+        )
+        produced = outdir.exists() and any(outdir.iterdir())
+        return proc, produced
+
+
+class CandidateSelection(unittest.TestCase):
+    def test_no_candidate_no_self_check_is_rejected(self):
+        proc, produced = invoke([])
+        self.assertNotEqual(proc.returncode, 0, "baseline-only success without --self-check must be rejected")
+        self.assertIn("--self-check", proc.stderr + proc.stdout)
+        self.assertFalse(produced, "rejected invocation must not run cases or write receipts")
+
+    def test_multiple_candidates_rejected(self):
+        proc, produced = invoke(["--candidate-container", "x:1", "--candidate-cli-dir", "/tmp"])
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("mutually exclusive", proc.stderr + proc.stdout)
+        self.assertFalse(produced)
+
+    def test_self_check_with_candidate_rejected(self):
+        proc, _ = invoke(["--self-check", "--candidate-container", "x:1"])
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("--self-check", proc.stderr + proc.stdout)
+
+    def test_missing_candidate_directory_rejected(self):
+        proc, produced = invoke(["--candidate-cli-dir", "/does-not-exist-xyz"])
+        self.assertNotEqual(proc.returncode, 0, "nonexistent candidate dir must abort")
+        self.assertIn("does not exist", proc.stderr + proc.stdout)
+        self.assertFalse(produced)
+
+    def test_partial_candidate_directory_rejected_even_with_host_tools(self):
+        with tempfile.TemporaryDirectory() as td:
+            bindir = Path(td) / "bin"
+            bindir.mkdir()
+            fake = bindir / "bioheaders"
+            fake.write_text("#!/bin/sh\nexit 0\n")
+            fake.chmod(0o755)
+            # A HOST bin with a complete bioheaders+fhr-fasta-strip must not
+            # rescue the partial candidate directory.
+            hostbin = Path(td) / "host"
+            hostbin.mkdir()
+            for name in ("bioheaders", "fhr-fasta-strip"):
+                f = hostbin / name
+                f.write_text("#!/bin/sh\nexit 0\n")
+                f.chmod(0o755)
+            proc, produced = invoke(["--candidate-cli-dir", str(bindir)],
+                                    env_extra={"PATH": f"{hostbin}{os.pathsep}{os.environ['PATH']}"})
+            self.assertNotEqual(proc.returncode, 0, "partial candidate dir must abort, never fall back to host PATH")
+            self.assertIn("fhr-fasta-strip", proc.stderr + proc.stdout)
+            self.assertFalse(produced)
+
+    def test_non_executable_entry_point_rejected(self):
+        with tempfile.TemporaryDirectory() as td:
+            bindir = Path(td) / "bin"
+            bindir.mkdir()
+            for name in ("bioheaders", "fhr-fasta-strip"):
+                (bindir / name).write_text("not an executable\n")  # no +x bit
+            proc, produced = invoke(["--candidate-cli-dir", str(bindir)])
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("not executable", proc.stderr + proc.stdout)
+            self.assertFalse(produced)
+
+    def test_container_candidate_is_not_executable_preflighted(self):
+        # Containers are referenced, not preflighted as files; selection
+        # alone must pass validation (we do NOT run Nextflow here: with the
+        # bogus launcher the run fails later — never with an argparse error).
+        proc, _ = invoke(["--candidate-container", "example.invalid/img:tag"])
+        combined = proc.stderr + proc.stdout
+        self.assertNotIn("mutually exclusive", combined)
+        self.assertNotIn("must contain every entry point", combined)
+
+
+if __name__ == "__main__":
+    unittest.main()

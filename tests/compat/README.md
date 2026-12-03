@@ -60,6 +60,22 @@ digest `6e4b4681…d50edd37`, amd64 under emulation):
   is flagged as behaviourally different — the harness is sensitive to real
   drift, not just noise.
 
+## Candidate selection (PR #51 review round 1)
+
+Exactly one of `--candidate-container`, `--candidate-cli-dir`,
+`--candidate-rust-cli` is required — or explicitly `--self-check`, never
+both. Conflicting/missing selections abort before any run with a non-zero
+exit; baseline-only success exists only in explicit self-check mode.
+CLI-family candidate directories are **preflighted**: they must contain
+every entry point the cases invoke (`bioheaders`, `fhr-fasta-strip`) as
+executable files, each hashed into the receipt; during candidate CLI lanes
+PATH is constrained to `candidate-dir:/usr/bin:/bin`, so a missing alias
+can never silently resolve to a host-installed toolkit (the earlier host-
+fallback hole). `tests/compat/test_candidate_selection.py` drives these
+negative paths as real subprocess calls (no-candidate, conflicting flags,
+missing directory, partial directory *with host tools present on PATH*,
+non-executable entry points) and runs in CI alongside the self-check.
+
 ## Usage
 
 ```bash
