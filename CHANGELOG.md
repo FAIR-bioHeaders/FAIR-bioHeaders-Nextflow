@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+### Repository-owned lane promoted to toolkit 0.13.1 (2026-12-02, issue #7)
+
+- **Deliberate two-lane state.** All repository-owned pins move to
+  fair-bioheaders **0.13.1**: `modules/local/strip`, `modules/local/verify_links`
+  (conda + quay `0.13.1--pyhdfd78af_0` + Galaxy depot URIs),
+  `modules/local/converter_tests/environment.yml`, the hash-locked
+  `environment/requirements.in`/`.txt` wheel URL (minimal edit: URL plus its
+  two hash occurrences; the 0.9.0 and 0.13.1 wheels declare identical
+  dependency ranges, so every transitive pin is unchanged; the re-resolution
+  uses the committed `environment/constraints.txt` and the exact command
+  recorded at the top of the lock) and the CI
+  converter checkout (tag v0.13.1 → commit
+  `531d98ea742277b1ec391c646f2d32d94f520b56`). The four pinned **upstream**
+  modules remain **0.9.0** — their 29 files are byte-unchanged
+  (`scripts/check_upstream_modules.py`) and the CI guard now asserts BOTH
+  exact lane versions and the split itself; it collapses back to a
+  single-version equality check only when a merged nf-core/modules revision
+  carries the bump (docs/upstream-handoff-native-history-0131.md).
+- Artifact identity, installed-container execution (byte preservation,
+  tamper → checksum failure, missing required field → named rejection) and
+  both engine baselines: `docs/receipts/default-0131-artifacts-20261202.json`.
+  No image push, registry publication, workflow release, Dockstore
+  registration or upstream submission is performed or implied by this entry.
+
+
 ### Pinned modules updated; convert keeps the safe-prefix exception (2026-11-28, amended 2026-11-29)
 
 - **Combine, validate and verify move to nf-core/modules

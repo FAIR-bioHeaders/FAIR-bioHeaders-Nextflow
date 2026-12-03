@@ -5,5 +5,10 @@ channels:
   - conda-forge
   - bioconda
 dependencies:
-  - bioconda::fair-bioheaders=0.9.0
+  - bioconda::fair-bioheaders=0.13.1
   - conda-forge::pytest=9.1.1
+  # The 0.13.1 toolkit suite includes tests/dcmi_test.py, whose declared dev
+  # dependency is rdflib >=7.1,<8 (module-level import, no importorskip): a
+  # -profile conda consumer needs it here exactly as the hash-locked wheel
+  # environment and the test-lane image carry it (PR #50 review, finding 1).
+  - conda-forge::rdflib=7.6.0

@@ -11,12 +11,18 @@ The capability matrix is a hand-authored table with machine-enforced honesty:
 - every evidence citation (`path :: verbatim text`) must resolve against the
   real file contents of this repository;
 - every `tested` or `partial` cell in a type matrix must carry a citation;
-- the default pinned 0.9.0 baseline cannot claim FHT/native-FHGM execution;
-  their published contracts and separate native-runtime handoff are named
+- the FHT/FHGM columns cannot claim execution from either toolkit lane; their
+  published contracts and the separate native-runtime handoff are named
   explicitly, while nonexistent FHGM header selectors remain forbidden;
 - the `matrix-pins` block must agree with modules.json, the module container
   and conda references, environment/requirements.in, nextflow.config and
   .github/workflows/ci.yml, in both directions;
+- two toolkit lanes exist DELIBERATELY (issue #7 promotion, 2026-12-02):
+  `toolkit_upstream_lane` (the four pinned nf-core modules and the
+  workflows/fairbioheaders conda env, promoted only through a merged upstream
+  revision) and `toolkit_repository_lane` (modules/local pins, the hash-locked
+  wheel, the CI converter checkout). Each lane's files are checked against
+  that lane's exact value; neither lane may silently absorb the other;
 - every process and named workflow under modules/, subworkflows/ and
   workflows/ must have a row in the matrix, and the recorded nf-test case
   counts must match the test files;
@@ -66,15 +72,23 @@ FORBIDDEN = (
 )
 
 UPSTREAM_DIR = "modules/nf-core/fairbioheaders"
-CONDA_ENV_FILES = (
+# Lane A — upstream-owned content: the four pinned modules and the Dockstore
+# workflow, which composes only upstream modules. Their conda/Wave pins belong
+# to the recorded upstream revisions and move ONLY with a merged nf-core
+# revision (docs/module-migration.md, docs/upstream-handoff-native-history-0131.md).
+UPSTREAM_CONDA_FILES = (
     f"{UPSTREAM_DIR}/combine/environment.yml",
     f"{UPSTREAM_DIR}/convert/environment.yml",
     f"{UPSTREAM_DIR}/validate/environment.yml",
     f"{UPSTREAM_DIR}/verify/environment.yml",
+    "workflows/fairbioheaders/environment.yml",
+)
+# Lane B — repository-owned pins: modules/local environments, the container URIs
+# in strip/verify_links, the hash-locked wheel and the CI converter checkout.
+REPO_CONDA_FILES = (
     "modules/local/strip/environment.yml",
     "modules/local/verify_links/environment.yml",
     "modules/local/converter_tests/environment.yml",
-    "workflows/fairbioheaders/environment.yml",
 )
 
 
@@ -203,7 +217,8 @@ def check_pins(doc, ck):
         return ["docs/CAPABILITY-MATRIX.md has no parseable ```matrix-pins block```"], 0
     errors = []
     required = (
-        "toolkit",
+        "toolkit_upstream_lane",
+        "toolkit_repository_lane",
         "toolkit_wheel_sha256",
         "converter_checkout_commit",
         "wave_build",
@@ -229,14 +244,17 @@ def check_pins(doc, ck):
 
     for module in ("combine", "convert", "validate", "verify"):
         rel = f"{UPSTREAM_DIR}/{module}/main.nf"
-        expect(rel, f"community.wave.seqera.io/library/fair-bioheaders:{pins['toolkit']}--{pins['wave_build']}", f"Wave image pin of {module}")
-        expect(f"{UPSTREAM_DIR}/{module}/environment.yml", f"bioconda::fair-bioheaders={pins['toolkit']}", f"conda pin of {module}")
+        expect(rel, f"community.wave.seqera.io/library/fair-bioheaders:{pins['toolkit_upstream_lane']}--{pins['wave_build']}", f"Wave image pin of {module}")
+    for rel in UPSTREAM_CONDA_FILES:
+        expect(rel, f"bioconda::fair-bioheaders={pins['toolkit_upstream_lane']}", f"upstream-lane conda environment of {rel}")
     for rel in ("modules/local/strip/main.nf", "modules/local/verify_links/main.nf"):
-        expect(rel, f"quay.io/biocontainers/fair-bioheaders:{pins['toolkit']}--{pins['biocontainers_build']}", f"BioContainers image in {rel}")
-        expect(rel, f"depot.galaxyproject.org/singularity/fair-bioheaders:{pins['toolkit']}--{pins['biocontainers_build']}", f"Galaxy depot image in {rel}")
-    for rel in CONDA_ENV_FILES:
-        expect(rel, f"bioconda::fair-bioheaders={pins['toolkit']}", f"conda environment of {rel}")
-    expect("environment/requirements.in", f"fair_bioheaders-{pins['toolkit']}-py3-none-any.whl#sha256={pins['toolkit_wheel_sha256']}", "toolkit wheel hash lock")
+        expect(rel, f"quay.io/biocontainers/fair-bioheaders:{pins['toolkit_repository_lane']}--{pins['biocontainers_build']}", f"BioContainers image in {rel}")
+        expect(rel, f"depot.galaxyproject.org/singularity/fair-bioheaders:{pins['toolkit_repository_lane']}--{pins['biocontainers_build']}", f"Galaxy depot image in {rel}")
+    for rel in REPO_CONDA_FILES:
+        expect(rel, f"bioconda::fair-bioheaders={pins['toolkit_repository_lane']}", f"repository-lane conda environment of {rel}")
+    expect("environment/requirements.in", f"fair_bioheaders-{pins['toolkit_repository_lane']}-py3-none-any.whl#sha256={pins['toolkit_wheel_sha256']}", "toolkit wheel hash lock")
+    if pins.get("toolkit_upstream_lane") == pins.get("toolkit_repository_lane") and "lane-split collapsed" not in doc:
+        errors.append("the two lanes carry the same toolkit version; adopt the merged upstream revision, restore the single-version checks AND record 'lane-split collapsed' in the matrix-pins comment block")
     expect("environment/requirements.in", f"gff3-validator=={pins['gff3_validator']}", "gff3-validator pin")
     expect("nextflow.config", f"version = '{pins['suite_version']}'", "suite version")
     expect("nextflow.config", f"nextflowVersion = '{pins['nextflow_nextflow_version_directive']}'", "nextflowVersion directive")
@@ -346,7 +364,7 @@ def mutate(doc, name):
         path, _, _ = match.group(1).partition(" :: ")
         return doc[: match.start()] + f"`{path} :: NO-SUCH-EVIDENCE-SELFTEST`" + doc[match.end() :]
     if name == "pin-drift":
-        mutated, count = re.subn(r"(?m)^toolkit = .*$", "toolkit = 9.9.9", doc, count=1)
+        mutated, count = re.subn(r"(?m)^toolkit_repository_lane = .*$", "toolkit_repository_lane = 9.9.9", doc, count=1)
         return mutated if count else None
     lines = doc.splitlines()
     for start, end, header, rows in parse_tables(lines):

@@ -1,0 +1,99 @@
+{
+  "evidenceVersion": 1,
+  "issue": "FAIR-bioHeaders/FAIR-bioHeaders-Nextflow#7",
+  "slice": "default-distribution 0.13.1 artifact acquisition and installed execution",
+  "date": "2026-12-02",
+  "agent": "Qwen3 (nrp/qwen3) | Family: Qwen",
+  "artifacts": {
+    "conda": {
+      "record": "noarch/fair-bioheaders-0.13.1-pyhdfd78af_0.conda",
+      "url": "https://conda.anaconda.org/bioconda/noarch/fair-bioheaders-0.13.1-pyhdfd78af_0.conda",
+      "sizeBytes": 231758,
+      "sha256": "e48a4c11ca8d793ccb31e62046913d8488062f67147eb8ededc3f390eb954b43",
+      "crossCheck": "downloaded bytes SHA-256 equals the value recorded on #7 and the api.anaconda.org bioconda package metadata (basename/size/sha256 all matched)",
+      "sourceRecipe": "bioconda-recipes PR 71956, merged 2026-11-23 at 25d99748f398b6d29a54c63ba9e76e99cec1c66a"
+    },
+    "biocontainer": {
+      "reference": "quay.io/biocontainers/fair-bioheaders:0.13.1--pyhdfd78af_0",
+      "imageIdAndRepoDigest": "sha256:6e4b46819bac1350c49d5f9ba64a08a00df37a4b034f4ed543687226d50edd37",
+      "architecture": "amd64",
+      "executionHost": "macOS arm64 Docker Desktop (linux/amd64 containers under emulation); native amd64 execution is covered by the repository CI legs"
+    },
+    "galaxyDepot": {
+      "url": "https://depot.galaxyproject.org/singularity/fair-bioheaders:0.13.1--pyhdfd78af_0",
+      "sizeBytes": 89272320,
+      "sha256": "c17c2498a30b052e5b640bfd20321d65aa2774fcc3218596a6a0c798aed3261d"
+    },
+    "wheel": {
+      "url": "https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools/releases/download/v0.13.1/fair_bioheaders-0.13.1-py3-none-any.whl",
+      "sha256": "9f600347711ee771c8bc8f8e545438c255685736206b1342413b16076da20a45",
+      "crossCheck": "matches docs/receipts/round15-native-0131.json; the 0.9.0 wheel hash currently locked (296d9b01...) re-verified too",
+      "dependencyRanges": "Requires-Dist sets of the 0.9.0 and 0.13.1 wheels are identical (jsonschema[format] >=4.21.1,<5; pyyaml >=6.0.1,<7; pyld extra), so the hash lock is updated minimally: URL plus its two hash occurrences; all transitive pins unchanged",
+      "release": "GitHub Release 452294001; annotated tag v0.13.1 tag-object 2c5ab63c3327a14fd27774a15a262fdac841b203 peels to commit 531d98ea742277b1ec391c646f2d32d94f520b56 (matches the earlier receipt; no tag drift)"
+    }
+  },
+  "installedExecution": {
+    "image": "quay.io/biocontainers/fair-bioheaders:0.13.1--pyhdfd78af_0",
+    "results": [
+      "bioheaders --version -> 0.13.1; importlib.metadata distribution version 0.13.1",
+      "combine examples/metadata.json + examples/genome.fasta -> combined.fhr.fasta (exit 0)",
+      "verify combined file -> 'Checksum verified.' exit 0",
+      "strip combined file -> cmp identical to the original genome bytes (byte preservation, exit 0)",
+      "tamper: one payload base flipped -> verify exit 1 with a checksum failure diagnostic (deliberate failure propagation)",
+      "missing required field (genome) -> combine exit 1 naming the field; no output published"
+    ]
+  },
+  "upstreamPosition": {
+    "nfCoreModulesFairbioheadersPin": "all four upstream modules still pin bioconda::fair-bioheaders=0.9.0 at origin/master 29b9008e; a version bump is upstream-owned",
+    "nativeHistoryPatch": {
+      "commit": "c5ff6fde9355ef1cbf5272192a1f2ae7a2ecf77e",
+      "branch": "round15/fairbioheaders-native-history (local only; no push performed)",
+      "applicability": "verified 2026-12-02: git merge-tree against current origin/master exits clean (tree b09abf2e49e2902b192e871c5e6662db4f280714, zero conflicts); the upstream move since the base (29b9008e) touches only convert/tests/main.nf.test, disjoint from this patch's verify/ files",
+      "priorEvidence": "four Linux history tests passed on published 0.13.1 runtime (issue-review/round15a-nextflow-five-type/upstream-history/linux-published-history.log); original 0.9 four-test golden snapshots unchanged"
+    }
+  },
+  "remainsOpen": [
+    "Upstream nf-core/modules version bump of the four fairbioheaders environment.yml pins to 0.13.1 (plus the prepared native-history staging) \u2014 upstream owners retain merge authority; no outreach performed in this slice",
+    "Re-vendoring the 29 pinned upstream files to the merged bumped revision after upstream acceptance (docs/module-migration.md procedure)",
+    "Workflow release, Dockstore registration, image publication: not performed and not claimed"
+  ],
+  "baselineLegs": {
+    "note": "executed locally on macOS arm64 with Docker Desktop; linux/amd64 containers under emulation. The repository CI executes both legs natively.",
+    "head-tested-first-pass": "7f07fe2 (pre-promotion)",
+    "leg-26.10.4": "32/32 SUCCESS in 633.982s (/tmp/nftest-26.10.4.log)",
+    "leg-26.04.6-first": "31 passed, 1 failed: combine 'sarscov2 - fasta - fhr' aborted on a transient failure fetching an nf-core/test-datasets raw URL (fixture verified HTTP 200 afterwards; failure at Nextflow file-staging, not toolkit)",
+    "leg-26.04.6-recheck": "combine file re-run 8/8 SUCCESS in 114.872s (same engine, launcher SHA 182a63c7..., same pins); full 32-test 26.04.6 re-run on the promoted tree recorded separately"
+  },
+  "laneSplit": {
+    "upstream-lane": "modules/nf-core/fairbioheaders/* stay 0.9.0 (29 files byte-verified against 29b9008ec1 / convert 32d7eadd; scripts/check_upstream_modules.py exit 0 after the promotion edits)",
+    "repository-owned-lane": "strip/verify_links/converter_tests environment.yml, strip/verify_links container URIs (quay 0.13.1--pyhdfd78af_0 + Galaxy depot), environment/requirements.in/.txt (URL + its two hash occurrences; transitive pins untouched), CI CONVERTER_COMMIT v0.13.1 -> 531d98ea",
+    "guard": "CI 'Check the two toolkit lanes are each internally consistent at their exact pin' asserts BOTH exact versions (0.9.0 upstream, 0.13.1 repository-owned), re-checks every conda/quay/depot/wheel reference, and asserts the split itself (test up != repo) until a merged upstream revision restores a single-version equality check; validated to pass on this tree and to fail on accidental drift of either lane"
+  },
+  "toolkitEnvironment": {
+    "repository_lane_additions": {
+      "rdflib==7.6.0 + pyparsing==3.3.3": "the 0.13.1 suite added tests/dcmi_test.py (declared dev dependency rdflib>=7.1,<8); the hash lock was re-resolved WITH CONSTRAINTS so every pre-existing transitive pin stayed byte-identical \u2014 only these two entries were added; verified by `pip install --require-hashes --no-deps` + `pip check` on Python 3.13",
+      "environment/Dockerfile git": "tests/jsonld_test.py initialises its own temporary git repository; the test-lane image now carries git (2.47.3 measured); this is a converter-tests-lane tool only, pipeline processes need no git",
+      "converter_tests deselects": "tests/pin_audit_test.py::test_shipped_checkout_has_no_conflict_markers and tests/pin_currency_test.py::test_checkout_uses_remote_default_not_task_branch_or_working_bytes verify GIT METADATA of the toolkit checkout; this lane deliberately copies the tree without .git (input never modified), so both are explicitly deselected with an in-module rationale and remain owned by FAIR-bioHeaders-Tools CI"
+    }
+  },
+  "harnessBehaviourDelta": {
+    "measured": "toolkit 0.13.1 split the old combined rejection message: FHGFF3 jsonld still refuses ('JSON-LD output is not available for FHGFF3 metadata yet') while FHGFF3 html microdata is now ACCEPTED behind an explicit experimental warning",
+    "harnessUpdate": "tests/run.py replaced the two-format rejection loop with the jsonld rejection plus a positive html case asserting the item scope and the experimental warning from the staged .command.err"
+  },
+  "executionResults": {
+    "upstreamSuite-26.04.6-promotedTree": "32/32 SUCCESS (591.198s) after the promotion edits; the 29 upstream files are byte-unchanged (scripts/check_upstream_modules.py)",
+    "upstreamSuite-26.10.4-baseTree": "32/32 SUCCESS (633.982s) at pre-promotion head 7f07fe2; the promotion touches no file the suite reads (nextflow.config and modules/nf-core byte-unchanged), and CI re-executes both legs at the PR head",
+    "first-26.04.6-attempt": "31/32; one transient nf-core/test-datasets raw-URL fetch failure at Nextflow staging (fixture later verified HTTP 200; the same test file re-ran 8/8 and the full suite 32/32 on the promoted tree)",
+    "converterTests-container-linux": "FHR nextflow -profile docker GFA example: 3369 passed, 107 skipped, 2 deselected, 0 failed; exit 0; example.gfa + converter-tests.xml published (tamper/missing-field/negative cases all inside the suite)",
+    "converterTests-native-darwin": "3369 passed, 106 skipped, 2 deselected, 1 FAILED: tests/hardening_test.py::test_non_regular_input_is_read_once[strip] \u2014 named-pipe open semantics differ on macOS; the identical test PASSES on the Linux userspace container run above; CI (ubuntu) is the authoritative native lane",
+    "runpy-harness-native": "all composition/rejection/byte-preservation/publication/version-guard cases passed up to and including the fhgff3 jsonld/html delta and the stale-venv version-mismatch rejection; the single darwin platform failure above is the only non-green local result",
+    "dockstoreWorkflow-upstreamLane": "nextflow run workflows/fairbioheaders -profile test,docker: SUCCESS completed=10 failed=0 on 0.9.0 Wave (upstream lane unaffected)",
+    "container-installed-cli": "see installedExecution (combine/verify/strip byte preservation, tamper exit 1 checksum diagnostic, missing-field named rejection, all inside the quay 0.13.1 image)"
+  },
+  "claimDiscipline": {
+    "localEmulated": "container lanes executed linux/amd64 images under Rosetta emulation on macOS arm64 (userspace Linux semantics apply; kernel-mediated behaviours like FIFO timing are NOT represented by emulated runs \u2014 the one darwin native failure shows why the distinction matters)",
+    "nativeCI": "both nf-test legs, the run.py harness and the container examples re-execute natively on ubuntu CI at the exact PR head",
+    "downloadedVerification": "conda/SIF/wheel digests measured by full download, not HEAD",
+    "upstreamAcceptance": "NONE claimed: nf-core/modules still pins 0.9.0; the native-history patch is unsubmitted"
+  }
+}

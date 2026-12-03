@@ -1051,3 +1051,29 @@ current upstream naming (option (a)). Filing it is a maintainer action.
   FAIR-bioHeaders-Specification). Any FHT composition in this suite must be explicitly
   labelled draft, off by default, and pinned to the draft contract, and the upstream module
   set must not be asked to claim family completeness on FHT's behalf.
+
+## Default distribution promotion — 2026-12-02 (issue #7)
+
+Bioconda [PR 71956](https://github.com/bioconda/bioconda-recipes/pull/71956)
+merged 2026-11-23 (`25d99748f3…`); the exact `noarch/fair-bioheaders-0.13.1-pyhdfd78af_0.conda`
+(SHA-256 `e48a4c11…eb954b43`), the BioContainers image
+`quay.io/biocontainers/fair-bioheaders:0.13.1--pyhdfd78af_0` (digest
+`6e4b4681…d50edd37`) and the Galaxy depot SIF (89,272,320 B, SHA-256
+`c17c2498…aed3261d`) were downloaded and byte-verified this round, and the
+container was EXECUTED (version identity, combine/verify/strip with
+byte-preservation and tamper/missing-field controls — see
+`docs/receipts/default-0131-artifacts-20261202.json`).
+
+Consequently the **repository-owned lane** moved to 0.13.1 as a deliberate,
+reviewed pin change (module conda environments, quay/depot URIs,
+hash-locked wheel, converter checkout). The **upstream-module lane keeps
+0.9.0**: `modules/nf-core/fairbioheaders/**` remains byte-identical to the
+recorded revisions, and promotion of that lane still requires a merged
+nf-core/modules version bump plus re-installation through the procedure
+above. The CI check "Check the two toolkit lanes are each internally
+consistent at their exact pin" enforces both exact versions and the
+inequality; restoring a single-version equality check is part of the future
+upstream adoption, not optional cleanup. The prepared native-history patch
+(`c5ff6fde93…`, merge-verified clean against current upstream) is documented
+in `docs/upstream-handoff-native-history-0131.md` and remains UNSUBMITTED
+pending separate authorization.

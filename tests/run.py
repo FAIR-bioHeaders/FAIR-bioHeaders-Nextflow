@@ -597,7 +597,7 @@ workflow {
         # FHR_CREATE_JSON map -> FAIRBIOHEADERS_VALIDATE (JSON) -> FAIRBIOHEADERS_COMBINE
         # (plain and gzip GFF3) -> FAIRBIOHEADERS_VERIFY -> FAIRBIOHEADERS_CONVERT
         # (header extraction to json/yaml/gff3 and round trips back to json, plus
-        # rejection of unsupported jsonld/html in toolkit 0.9.0) -> FHR_VERIFY_LINKS
+        # jsonld rejection and the 0.13.1 experimental html microdata surface) -> FHR_VERIFY_LINKS
         # -> GFF3_VALIDATE header-mode options (ext.header require/skip).
         combine = "include { FAIRBIOHEADERS_COMBINE } from '" + str(ROOT / 'modules/nf-core/fairbioheaders/combine/main') + "'\n"
         fhgff3_fields = {
@@ -697,13 +697,26 @@ workflow {
         bad_fhgff3_source.write_text(json.dumps(invalid_fhgff3))
         run(ROOT / 'main.nf', work, ['--metadata', str(bad_fhgff3_source), '--outdir', str(work / 'fhgff3-missing')], failure='annotation')
         check(not (work / 'fhgff3-missing').exists(), 'fhgff3-missing: outputs were published after a validation failure')
-        for unsupported_fmt in ('jsonld', 'html'):
-            fhgff3_unsupported = work / f'fhgff3-convert-{unsupported_fmt}.nf'
-            fhgff3_unsupported.write_text(pinned_convert + f"""workflow {{
-    FAIRBIOHEADERS_CONVERT(Channel.of(tuple([id: 'fhgff3-bad'], file(params.metadata, checkIfExists: true))), Channel.value('{unsupported_fmt}'))
-}}
+        # (rejection of unsupported jsonld; HTML microdata became available in
+        # toolkit 0.13.1 behind an explicit experimental warning — measured on the
+        # promoted runtime, matching the toolkit's own fhgff3_microdata tests)
+        fhgff3_jsonld = work / 'fhgff3-convert-jsonld.nf'
+        fhgff3_jsonld.write_text(pinned_convert + """workflow {
+    FAIRBIOHEADERS_CONVERT(Channel.of(tuple([id: 'fhgff3-bad'], file(params.metadata, checkIfExists: true))), Channel.value('jsonld'))
+}
 """)
-            run(fhgff3_unsupported, work, ['--metadata', str(fhgff3_json)], failure='JSON-LD and HTML microdata output are not available for FHGFF3 metadata yet')
+        run(fhgff3_jsonld, work, ['--metadata', str(fhgff3_json)], failure='JSON-LD output is not available for FHGFF3 metadata yet')
+        fhgff3_html = work / 'fhgff3-convert-html.nf'
+        fhgff3_html.write_text(pinned_convert + """workflow {
+    FAIRBIOHEADERS_CONVERT(Channel.of(tuple([id: 'fhgff3-html'], file(params.metadata, checkIfExists: true))), Channel.value('html'))
+}
+""")
+        html_out = run(fhgff3_html, work, ['--metadata', str(fhgff3_json)])
+        html_task = next((work / 'work').glob('*/*/fhgff3-html.html')).parent
+        check('itemscope' in (html_task / 'fhgff3-html.html').read_text(encoding='utf-8'),
+              'FHGFF3 html microdata did not render an item scope')
+        check('microdata is experimental' in (html_task / '.command.err').read_text(encoding='utf-8'),
+              'FHGFF3 html conversion lost the experimental warning')
 
         # GFF3_VALIDATE header-mode options (ext.header require/skip) on headed and
         # headerless GFF3 files.

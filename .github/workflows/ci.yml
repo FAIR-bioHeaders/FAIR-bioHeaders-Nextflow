@@ -4,7 +4,11 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 # Runs the supported baseline: Nextflow 26.04.6, Java 21, Python 3.13,
-# FAIR-bioHeaders-Tools 0.9.0 and gff3-validator 0.1.0. Actions and downloads are pinned by digest.
+# Two deliberate toolkit lanes (issue #7 promotion, 2026-12-02): the four PINNED UPSTREAM
+# modules stay at FAIR-bioHeaders-Tools 0.9.0 (their lane promotes only through a merged
+# nf-core/modules revision), while every REPOSITORY-OWNED pin (modules/local, the
+# hash-locked wheel environment and the converter-source checkout) is at 0.13.1.
+# gff3-validator 0.1.0. Actions and downloads are pinned by digest.
 # Jobs: test (tests/run.py and the Docker examples of main.nf), nf-test (the nf-core-style
 # modules in modules/nf-core) and dockstore-workflow (workflows/fairbioheaders). The last
 # two came from FAIR-bioHeaders-Tools' nextflow-modules.yml and nextflow-workflow.yml (#21).
@@ -27,8 +31,11 @@ env:
   NXF_VER: 26.04.6
   # sha256 of the nextflow-26.04.6-dist release asset (self-contained launcher).
   NXF_DIST_SHA256: 182a63c74074e2dc7956ffa3c8cd59de952ed2c44394e21faf5e1736b945444c
-  # FAIR-bioHeaders-Tools tag v0.9.0; the commit is pinned because tags can move.
-  CONVERTER_COMMIT: c6d74540416548597ad6305c1ad3731fc92ed6a2
+  # FAIR-bioHeaders-Tools tag v0.13.1 (annotated tag 2c5ab63c peels to this commit;
+  # matches docs/receipts/default-0131-artifacts-20261202.json); the commit is pinned
+  # because tags can move. Repository-owned lane only: the upstream-module lane keeps
+  # its 0.9.0 Bioconda/Wave pins inside modules/nf-core (checked below).
+  CONVERTER_COMMIT: 531d98ea742277b1ec391c646f2d32d94f520b56
   NXF_ANSI_LOG: 'false'
 
 jobs:
@@ -40,7 +47,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check out FAIR-bioHeaders-Tools v0.9.0
+      - name: Check out FAIR-bioHeaders-Tools v0.13.1
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: FAIR-bioHeaders/FAIR-bioHeaders-Tools
@@ -166,22 +173,43 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Check that each module's container matches its Bioconda pin
+      - name: Check the two toolkit lanes are each internally consistent at their exact pin
         run: |
-          version="$(sed -n 's/.*bioconda::fair-bioheaders=\([0-9][0-9.]*\)".*/\1/p' modules/nf-core/fairbioheaders/combine/environment.yml)"
-          test -n "$version"
+          # Lane A — the pinned UPSTREAM modules. Their container/conda version is part of
+          # the immutable recorded blobs (the next step re-checks every file byte-wise), so
+          # this lane asserts the exact expected value: promoting it requires a MERGED
+          # nf-core/modules revision adopted via docs/module-migration.md, never an in-place
+          # edit here. This lane passing must never be read as upstream promotion to 0.13.1.
+          up_version="$(sed -n 's/.*bioconda::fair-bioheaders=\([0-9][0-9.]*\)".*/\1/p' modules/nf-core/fairbioheaders/combine/environment.yml)"
+          test -n "$up_version"
+          test "$up_version" = 0.9.0
           for module in combine validate convert verify; do
-            grep -q "bioconda::fair-bioheaders=$version" "modules/nf-core/fairbioheaders/$module/environment.yml"
-            grep -q "community.wave.seqera.io/library/fair-bioheaders:$version--" "modules/nf-core/fairbioheaders/$module/main.nf"
+            grep -q "bioconda::fair-bioheaders=$up_version" "modules/nf-core/fairbioheaders/$module/environment.yml"
+            grep -q "community.wave.seqera.io/library/fair-bioheaders:$up_version--" "modules/nf-core/fairbioheaders/$module/main.nf"
           done
+          # Lane B — every REPOSITORY-OWNED pin: the promoted 0.13.1 lane. The exact values
+          # are asserted (a silent edit of either lane fails), the lane's conda environments,
+          # quay/Galaxy-depot URIs, the hash-locked wheel and the converter-source checkout
+          # (env.CONVERTER_COMMIT, whose release carries that wheel) must all agree.
+          # Evidence for 0.13.1 artifact identity and installed execution:
+          # docs/receipts/default-0131-artifacts-20261202.json.
+          repo_version="$(sed -n 's/.*bioconda::fair-bioheaders=\([0-9][0-9.]*\).*/\1/p' modules/local/strip/environment.yml)"
+          test -n "$repo_version"
+          test "$repo_version" = 0.13.1
           for module in modules/local/strip modules/local/verify_links; do
-            grep -q "^ *- bioconda::fair-bioheaders=$version$" "$module/environment.yml"
-            grep -q "quay.io/biocontainers/fair-bioheaders:$version--" "$module/main.nf"
-            grep -q "depot.galaxyproject.org/singularity/fair-bioheaders:$version--" "$module/main.nf"
+            grep -q "^ *- bioconda::fair-bioheaders=$repo_version$" "$module/environment.yml"
+            grep -q "quay.io/biocontainers/fair-bioheaders:$repo_version--pyhdfd78af_0" "$module/main.nf"
+            grep -q "depot.galaxyproject.org/singularity/fair-bioheaders:$repo_version--pyhdfd78af_0" "$module/main.nf"
           done
-          # The converter tests' conda environment and the hash-locked image follow the same release.
-          grep -q "^ *- bioconda::fair-bioheaders=$version$" modules/local/converter_tests/environment.yml
-          grep -q "fair_bioheaders-$version-py3-none-any.whl" environment/requirements.in
+          grep -q "^ *- bioconda::fair-bioheaders=$repo_version$" modules/local/converter_tests/environment.yml
+          grep -q "fair_bioheaders-$repo_version-py3-none-any.whl" environment/requirements.in
+          grep -q "fair-bioheaders @ .*releases/download/v$repo_version/fair_bioheaders-$repo_version-py3-none-any.whl" environment/requirements.txt
+          # The split itself is the reviewed state (issue #7, 2026-12-02): repository CI and
+          # examples compose both lanes deliberately (see docs/module-migration.md "Default
+          # distribution promotion"). When a merged upstream revision carries 0.13.1+, Lane
+          # A's assertion moves with the re-vendored files and this split collapses back to
+          # one version — an equality check must then be restored, not deleted.
+          test "$up_version" != "$repo_version"
       - name: Check that the pinned upstream modules match their recorded revisions
         env:
           GH_TOKEN: ${{ github.token }}
