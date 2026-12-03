@@ -41,7 +41,12 @@ env:
 jobs:
   test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # 45 min (measured 2026-12-03): the accepted repository-owned 0.13.1
+    # baseline runs ~3.4x the toolkit test count of the old 0.9.0 lane; the
+    # post-#50 main run finished this job in 1683s and the #51 head run was
+    # cancelled at 1816s by the former 30-minute ceiling — margin, not a
+    # behavioural failure. Do not read a red run here as a timeout-free pass.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
