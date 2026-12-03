@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### Toolkit-candidate compatibility harness (2026-12-03, issue #43)
+
+- `tests/compat/run_compat.py`: reusable acceptance runner feeding an
+  explicitly supplied candidate toolkit (container image, Python wheel bin
+  directory, or native Rust CLI directory) through the real
+  COMBINE/VERIFY/CONVERT/STRIP/VERIFY_LINKS module contracts; per-case gates
+  compare runner/task exit propagation, exact staged commands, emitted file
+  sets and FULL output bytes plus normalised stderr; ground-truth invariants
+  (checksum-verified report text, byte-exact strip round trip, tamper and
+  mismatch failure, `not checked` never emitting `verified`, injection
+  markers) hold in every lane. Supported pins are untouched; overrides live
+  only in throwaway run directories.
+- Delivered evidence: baseline 0.13.1 self-check 8/8; same-image control
+  equal; wheel-vs-container 0.13.1 equal (packaging-agnostic); 0.9.0 red
+  control correctly FAILS (gate-sensitive to real drift). The native Rust CLI
+  lane is recorded NOT_RUN with its exact prerequisite — no such executable
+  exists and the static archive is never treated as one.
+- CI: `.github/workflows/compat-harness.yml` (self-check on ubuntu-native,
+  receipts uploaded; NOT_RUN assertion kept honest).
+
+
+
 ### Repository-owned lane promoted to toolkit 0.13.1 (2026-12-02, issue #7)
 
 - **Deliberate two-lane state.** All repository-owned pins move to
