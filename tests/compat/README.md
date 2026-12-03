@@ -68,10 +68,17 @@ both. Conflicting/missing selections abort before any run with a non-zero
 exit; baseline-only success exists only in explicit self-check mode.
 CLI-family candidate directories are **preflighted**: they must contain
 every entry point the cases invoke (`bioheaders`, `fhr-fasta-strip`) as
-executable files, each hashed into the receipt; during candidate CLI lanes
-PATH is constrained to `candidate-dir:/usr/bin:/bin`, so a missing alias
-can never silently resolve to a host-installed toolkit (the earlier host-
-fallback hole). `tests/compat/test_candidate_selection.py` drives these
+executable files, each hashed into the receipt; inside candidate tasks
+PATH is constrained to `candidate-dir:/usr/bin:/bin`. A candidate missing any
+required alias is rejected before work starts, even with host toolkit commands
+on PATH (the earlier host-fallback hole).
+The Nextflow launcher is resolved to an absolute executable using the host PATH;
+its launch environment, including Java/runtime discovery, is preserved. Only
+the temporary Nextflow configuration's `env.PATH` restricts candidate tasks.
+A positive control checks a launcher/runtime outside the task PATH; CI also runs
+it through real Nextflow with a candidate directory containing spaces and an
+apostrophe, and host toolkit commands that fail if accidentally selected.
+`tests/compat/test_candidate_selection.py` drives these
 negative paths as real subprocess calls (no-candidate, conflicting flags,
 missing directory, partial directory *with host tools present on PATH*,
 non-executable entry points) and runs in CI alongside the self-check.

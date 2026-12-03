@@ -4,7 +4,7 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-"""Negative controls for the candidate acceptance boundary (PR #51 review).
+"""Candidate selection and positive launcher controls (PR #51 review).
 
 Drives the REAL run_compat.py CLI as a subprocess; every case must fail
 BEFORE any Nextflow work starts (validation precedes execution), which the
@@ -14,6 +14,10 @@ different failure mode than the expected argument/preflight error.
 """
 
 import os
+import importlib.util
+import shlex
+import shutil
+from unittest.mock import patch
 import subprocess
 import sys
 import tempfile
@@ -102,6 +106,66 @@ class CandidateSelection(unittest.TestCase):
         combined = proc.stderr + proc.stdout
         self.assertNotIn("mutually exclusive", combined)
         self.assertNotIn("must contain every entry point", combined)
+
+
+class CandidateLaunch(unittest.TestCase):
+    def test_valid_candidate_launcher_and_runtime_remain_discoverable(self):
+        spec = importlib.util.spec_from_file_location("compat", HARNESS)
+        compat = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(compat)
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            candidate = root / "candidate tools' with spaces"
+            hostbin = root / "host-runtime"
+            candidate.mkdir()
+            hostbin.mkdir()
+            for name in compat.REQUIRED_ENTRYPOINTS:
+                tool = candidate / name
+                tool.write_text("#!/bin/sh\nprintf 'candidate-" + name + "\\n'\n")
+                tool.chmod(0o755)
+                host = hostbin / name
+                host.write_text("#!/bin/sh\nexit 99\n")
+                host.chmod(0o755)
+            runtime = hostbin / "launcher-runtime-control"
+            runtime.write_text("#!/bin/sh\nprintf 'runtime executed\\n'\n")
+            runtime.chmod(0o755)
+            launcher = hostbin / "nextflow"
+            integration = os.environ.get("COMPAT_NEXTFLOW_INTEGRATION") == "1"
+            real_nextflow = shutil.which("nextflow") if integration else None
+            if integration:
+                self.assertIsNotNone(real_nextflow, "integration mode requires real Nextflow")
+                launcher.write_text("#!/bin/sh\nset -eu\nlauncher-runtime-control\nexec " +
+                                    shlex.quote(real_nextflow) + ' "$@"\n')
+            else:
+                # Controlled transport probe only; the CI integration leg below
+                # executes the real Nextflow task environment.
+                launcher.write_text("#!/bin/sh\nset -eu\nlauncher-runtime-control\n")
+            launcher.chmod(0o755)
+            compat.BODIES["launcher-probe"] = r'''
+process CANDIDATE_LAUNCH_PROBE {
+    output:
+    path 'tool-resolution.txt'
+    script:
+    """
+    bioheaders > tool-resolution.txt
+    fhr-fasta-strip >> tool-resolution.txt
+    """
+}
+workflow { CANDIDATE_LAUNCH_PROBE() }
+'''
+            with patch.dict(os.environ, {"PATH": str(hostbin) + os.pathsep + os.environ['PATH']}):
+                obs = compat.run_case(root / "run", "launcher-probe", {}, None, candidate, "nextflow")
+            self.assertEqual(obs['returncode'], 0, obs['stdout'])
+            self.assertIn('runtime executed', obs['stdout'])
+            cfg = (root / 'run' / 'compat.config').read_text()
+            self.assertIn('env.PATH = ', cfg)
+            self.assertNotIn(str(hostbin), cfg)
+            if integration:
+                outputs = list((root / 'run' / 'work').rglob('tool-resolution.txt'))
+                self.assertTrue(outputs, obs['stdout'])
+                self.assertTrue(all(f.read_text() == 'candidate-bioheaders\ncandidate-fhr-fasta-strip\n'
+                                    for f in outputs))
+
 
 
 if __name__ == "__main__":

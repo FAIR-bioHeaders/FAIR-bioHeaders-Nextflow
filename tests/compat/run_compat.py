@@ -165,6 +165,22 @@ def observe(rundir: Path) -> dict:
     return {"tasks": tasks, "published": published}
 
 
+def resolve_nextflow(command: str) -> str:
+    # Resolve on the launch environment, before task-only PATH isolation.
+    launcher = shutil.which(command)
+    if not launcher:
+        raise SystemExit(f"Nextflow launcher is not executable or not on PATH: {command}")
+    return str(Path(launcher).absolute())
+
+
+def task_path(cli_dir) -> str:
+    return os.pathsep.join((str(Path(cli_dir).resolve()), "/usr/bin", "/bin"))
+
+
+def groovy_string(value: str) -> str:
+    return "'" + value.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n").replace("\r", "\\r") + "'"
+
+
 def run_case(rundir: Path, case: str, params: dict, container, cli_dir, nextflow: str) -> dict:
     rundir.mkdir(parents=True, exist_ok=True)
     script = rundir / "case.nf"
@@ -174,8 +190,12 @@ def run_case(rundir: Path, case: str, params: dict, container, cli_dir, nextflow
     if container:
         for proc in PROCESSES:
             lines.append(f"process {{ withName: {proc} {{ container = '{container}' }} }}")
+    if cli_dir:
+        # Nextflow's env scope applies to tasks, not the launcher/JVM.
+        # Keep host runtime discovery intact while constraining toolkit calls.
+        lines.append(f"env.PATH = {groovy_string(task_path(cli_dir))}")
     cfg.write_text("\n".join(lines) + "\n")
-    argv = [nextflow, "run", str(script), "-ansi-log", "false", "-c", str(cfg),
+    argv = [resolve_nextflow(nextflow), "run", str(script), "-ansi-log", "false", "-c", str(cfg),
             "-w", str(rundir / "work"), "--outdir", str(rundir / "published")]
     if container:
         argv += ["-profile", "docker"]
@@ -183,12 +203,6 @@ def run_case(rundir: Path, case: str, params: dict, container, cli_dir, nextflow
         argv += [f"--{k}", str(v)]
     env = dict(os.environ)
     env.setdefault("NXF_ANSI_LOG", "false")
-    if cli_dir:
-        # Candidate CLI lanes resolve the entry points ONLY from the supplied
-        # directory plus the minimal system paths Nextflow itself needs;
-        # host-installed bioheaders aliases can never shadow a missing
-        # candidate entry point (finding 2).
-        env["PATH"] = f"{cli_dir}{os.pathsep}/usr/bin{os.pathsep}/bin"
     proc = subprocess.run(argv, cwd=ROOT, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     obs = observe(rundir)
     obs["returncode"] = proc.returncode
@@ -336,6 +350,8 @@ def main() -> int:
             ap.error("candidate directory must contain every entry point the modules invoke "
                      f"{list(REQUIRED_ENTRYPOINTS)}; missing: {missing or '-'}, not executable: {nonexec or '-'} "
                      f"(refusing to fall back to host PATH)")
+
+    args.nextflow = resolve_nextflow(args.nextflow)
 
     args.outdir.mkdir(parents=True, exist_ok=True)
     workroot = Path(tempfile.mkdtemp(prefix="nfcand-", dir=str(args.outdir)))

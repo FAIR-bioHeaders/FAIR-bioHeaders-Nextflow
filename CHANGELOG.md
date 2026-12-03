@@ -31,6 +31,13 @@
 
 
 
+- Review round 2 (PR #51): resolve the Nextflow launcher absolutely on the
+  host PATH, preserve its runtime environment, and restrict candidate command
+  resolution through task-only `env.PATH`. Add a valid-candidate launch control
+  alongside the seven rejection controls; CI exercises real Nextflow with
+  separate launcher/runtime and candidate directories, quoted paths, and host
+  toolkit traps. No supported pins or module bytes change.
+
 ### Repository-owned lane promoted to toolkit 0.13.1 (2026-12-02, issue #7)
 
 - **Deliberate two-lane state.** All repository-owned pins move to

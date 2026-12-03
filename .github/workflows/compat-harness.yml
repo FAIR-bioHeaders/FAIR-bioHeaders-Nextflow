@@ -49,8 +49,12 @@ jobs:
           chmod +x nextflow
           sudo mv nextflow /usr/local/bin/nextflow
           nextflow -version
-      - name: Candidate-boundary negative controls
+      - name: Candidate-boundary controls
         run: python3 -m unittest discover -s tests/compat -p "test_candidate_selection.py" -v
+      - name: Valid CLI candidate launcher and task isolation (real Nextflow)
+        env:
+          COMPAT_NEXTFLOW_INTEGRATION: "1"
+        run: python3 tests/compat/test_candidate_selection.py CandidateLaunch -v
       - name: Baseline self-check
         run: python3 tests/compat/run_compat.py --self-check --outdir "$RUNNER_TEMP/compat"
       - name: Rust CLI lane is NOT_RUN with its prerequisite recorded
