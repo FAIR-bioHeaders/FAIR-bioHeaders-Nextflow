@@ -50,8 +50,21 @@ jobs:
         run: |
           set -eu
           latest="$(ls -1t .launcher-verify | head -1)"
-          mkdir -p "$RUNNER_TEMP/launcher-receipt"
-          cp -r ".launcher-verify/$latest/." "$RUNNER_TEMP/launcher-receipt/" || true
+          src=".launcher-verify/$latest"
+          dst="$RUNNER_TEMP/launcher-receipt"
+          mkdir -p "$dst"
+          # Stage the receipt and identity/verification evidence only — never
+          # the build contexts, tool checkouts or stray capsule files.
+          cp "$src/receipt.json" "$dst/"
+          cp "$src"/provenance-* "$src"/core-provenance "$src"/id-*.json "$src"/size-* "$src"/java-* "$src"/apk-* "$src"/docker-client "$dst/" 2>/dev/null || true
+          for v in 26.04.6 26.10.4; do
+            mkdir -p "$dst/compat-$v"
+            cp "$src/compat-$v/compat-receipt.json" "$src/compat-$v/compat-gates.json" "$dst/compat-$v/" 2>/dev/null || true
+            cp "$src/compat-$v.log" "$dst/" 2>/dev/null || true
+            cp "$src/baked-$v/digests.json" "$dst/baked-$v.digests.json" 2>/dev/null || true
+            cp "$src/baked-$v/run.log" "$dst/baked-$v.run.log" 2>/dev/null || true
+            cp "$src/baked-$v/tamper.log" "$dst/baked-$v.tamper.log" 2>/dev/null || true
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
