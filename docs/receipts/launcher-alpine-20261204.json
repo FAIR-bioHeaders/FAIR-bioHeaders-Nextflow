@@ -1,0 +1,94 @@
+{
+ "kind": "nextflow-launcher-alpine-candidate",
+ "issue": "FAIR-bioHeaders-Nextflow#43",
+ "stamp_utc": "20261204T165555Z",
+ "host": {
+  "system": "Darwin",
+  "machine": "arm64",
+  "docker_server": "29.9.3",
+  "docker_client": "29.9.3",
+  "python": "3.15.2"
+ },
+ "core": {
+  "repository": "FAIR-bioHeaders-Tools",
+  "revision": "30fadde2359b3942ae7ddc46f21241e61560412f",
+  "tag": "fair-bioheaders-core:tools-30fadde",
+  "image_id": "sha256:e0f136aadff584d4b6fdeeab444bb193cf161e6c9a4f55576e0bf0184fc916a9",
+  "unpacked_bytes": 138638737,
+  "provenance": "artifact=libfhcore.a (C ABI static library; library-only base)\nno_native_cli=the core offers no CLI on any platform as of this revision\nlinkage=static archive selected for this candidate; full FH-core musl shared-library delivery unqualified\ncore_repository=https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools\ncore_revision=30fadde2359b3942ae7ddc46f21241e61560412f\nengine_version=0.4.0\nabi=0.5\nbuilder=rust:1.100.1-alpine3.22@sha256:419cec9d3164c20ff947f01dc63ac3f0c826d8dadb04946099353b05526ebfb5\nruntime=alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f\narch=aarch64\nlibc=musl\narchive_sha256=876f377004177e8585175714ae6362a6ef9d734fb3b798424525337e1e2d6083\nheader_sha256=682d8518244e0a4aac945646cd9d747f8d886aef304c34a2efb31ddff276a6f6\n"
+ },
+ "launcher_revision": "37f2ebfad9321d747f1939ab7bdae369141fb184",
+ "executor_boundary": {
+  "client_in_image": "Docker version 28.3.3, build 980b85681696fbd95927fd8ded8f6d91bdca95b0\n",
+  "engine_bundled": false,
+  "socket_env": "FHR_DOCKER_SOCKET (default /var/run/docker.sock)",
+  "proof": "docker version fails without a mounted socket; equals host server version with one"
+ },
+ "baselines": [
+  {
+   "nextflow_version": "26.04.6",
+   "dist_sha256": "182a63c74074e2dc7956ffa3c8cd59de952ed2c44394e21faf5e1736b945444c",
+   "image_tag": "fhr-nf-launcher:26.04.6-tools-30fadde",
+   "image_id": "sha256:e95008ae948c331ef77692f31e112fd044bf685fa3fc70f797cb3ee066099148",
+   "java": "openjdk version \"21.0.11\" 2026-04-21",
+   "apk_packages": "bash=5.2.37-r0 docker-cli=28.3.3-r5 openjdk21-jre-headless=21.0.11_p10-r0 procps-ng=4.0.4-r3",
+   "unpacked_bytes": 616093616,
+   "compressed_save_gzip9_bytes": 185183504,
+   "layers": 18,
+   "core_provenance": "launcher=nextflow 26.04.6 (release -dist asset)\ndist_sha256=182a63c74074e2dc7956ffa3c8cd59de952ed2c44394e21faf5e1736b945444c\nlauncher_repository=https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Nextflow\nlauncher_revision=37f2ebfad9321d747f1939ab7bdae369141fb184\ncore_revision=30fadde2359b3942ae7ddc46f21241e61560412f\njava=openjdk version \"21.0.11\" 2026-04-21\nbash_version=5.2.37(1)-release\napk=bash=5.2.37-r0 docker-cli=28.3.3-r5 openjdk21-jre-headless=21.0.11_p10-r0 procps-ng=4.0.4-r3 \ncore_provenance_follows\ncore| artifact=libfhcore.a (C ABI static library; library-only base)\ncore| no_native_cli=the core offers no CLI on any platform as of this revision\ncore| linkage=static archive selected for this candidate; full FH-core musl shared-library delivery unqualified\ncore| core_repository=https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools\ncore| core_revision=30fadde2359b3942ae7ddc46f21241e61560412f\ncore| engine_version=0.4.0\ncore| abi=0.5\ncore| builder=rust:1.100.1-alpine3.22@sha256:419cec9d3164c20ff947f01dc63ac3f0c826d8dadb04946099353b05526ebfb5\ncore| runtime=alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f\ncore| arch=aarch64\ncore| libc=musl\ncore| archive_sha256=876f377004177e8585175714ae6362a6ef9d734fb3b798424525337e1e2d6083\ncore| header_sha256=682d8518244e0a4aac945646cd9d747f8d886aef304c34a2efb31ddff276a6f6\n",
+   "compat": {
+    "all_cases_problem_free": true,
+    "cases": [
+     "convert",
+     "links",
+     "links-mismatch",
+     "links-unchecked",
+     "malformed",
+     "pathedge",
+     "roundtrip",
+     "tamper"
+    ]
+   },
+   "baked_controls": {
+    "published_digests_sha256": {
+     "meta/sequence/meta.fasta": "ff447a8300afa885b6e2bd85d050b0d4c561f82725f582bae9e35f6ee666b08b",
+     "meta/sequence/meta.json": "40b97858a096ddd4e5c24f35148c03991f323fd239210b4ab83cc960cb5ea66e",
+     "meta/sequence/meta.yaml": "2bc64df236f7bc1fba6f9a00e2f80c65871620517712bcfcc9047b91de141a32"
+    }
+   }
+  },
+  {
+   "nextflow_version": "26.10.4",
+   "dist_sha256": "2cbda6e7fdbbb1e7a413973eff549653f566ba6bb7bdfbb58eb78d0f831fdec4",
+   "image_tag": "fhr-nf-launcher:26.10.4-tools-30fadde",
+   "image_id": "sha256:6c84f8eb7cf0fe848eb667a9ddc48c14ecf9b867c84cc9dddcb1463017b124f7",
+   "java": "openjdk version \"21.0.11\" 2026-04-21",
+   "apk_packages": "bash=5.2.37-r0 docker-cli=28.3.3-r5 openjdk21-jre-headless=21.0.11_p10-r0 procps-ng=4.0.4-r3",
+   "unpacked_bytes": 640144580,
+   "compressed_save_gzip9_bytes": 195727879,
+   "layers": 18,
+   "core_provenance": "launcher=nextflow 26.10.4 (release -dist asset)\ndist_sha256=2cbda6e7fdbbb1e7a413973eff549653f566ba6bb7bdfbb58eb78d0f831fdec4\nlauncher_repository=https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Nextflow\nlauncher_revision=37f2ebfad9321d747f1939ab7bdae369141fb184\ncore_revision=30fadde2359b3942ae7ddc46f21241e61560412f\njava=openjdk version \"21.0.11\" 2026-04-21\nbash_version=5.2.37(1)-release\napk=bash=5.2.37-r0 docker-cli=28.3.3-r5 openjdk21-jre-headless=21.0.11_p10-r0 procps-ng=4.0.4-r3 \ncore_provenance_follows\ncore| artifact=libfhcore.a (C ABI static library; library-only base)\ncore| no_native_cli=the core offers no CLI on any platform as of this revision\ncore| linkage=static archive selected for this candidate; full FH-core musl shared-library delivery unqualified\ncore| core_repository=https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools\ncore| core_revision=30fadde2359b3942ae7ddc46f21241e61560412f\ncore| engine_version=0.4.0\ncore| abi=0.5\ncore| builder=rust:1.100.1-alpine3.22@sha256:419cec9d3164c20ff947f01dc63ac3f0c826d8dadb04946099353b05526ebfb5\ncore| runtime=alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f\ncore| arch=aarch64\ncore| libc=musl\ncore| archive_sha256=876f377004177e8585175714ae6362a6ef9d734fb3b798424525337e1e2d6083\ncore| header_sha256=682d8518244e0a4aac945646cd9d747f8d886aef304c34a2efb31ddff276a6f6\n",
+   "compat": {
+    "all_cases_problem_free": true,
+    "cases": [
+     "convert",
+     "links",
+     "links-mismatch",
+     "links-unchecked",
+     "malformed",
+     "pathedge",
+     "roundtrip",
+     "tamper"
+    ]
+   },
+   "baked_controls": {
+    "published_digests_sha256": {
+     "meta/sequence/meta.fasta": "ff447a8300afa885b6e2bd85d050b0d4c561f82725f582bae9e35f6ee666b08b",
+     "meta/sequence/meta.json": "40b97858a096ddd4e5c24f35148c03991f323fd239210b4ab83cc960cb5ea66e",
+     "meta/sequence/meta.yaml": "2bc64df236f7bc1fba6f9a00e2f80c65871620517712bcfcc9047b91de141a32"
+    }
+   }
+  }
+ ],
+ "publication": "none — candidate built and executed locally; no image pushed, no release, no deployment"
+}

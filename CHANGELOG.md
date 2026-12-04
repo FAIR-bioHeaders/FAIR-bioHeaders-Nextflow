@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+### Minimal Alpine Nextflow launcher candidate (2026-12-04, issue #43)
+
+- `environment/launcher/`: source-only reviewable launcher image candidate
+  per the 2026-12-01 container direction (Tools #210 matrix row
+  *FAIR-bioHeaders-Nextflow*). Derived from the shared libfhcore core
+  candidate rebuilt at the exact pinned Tools commit `30fadde2`; adds only
+  apk `bash`/`openjdk21-jre-headless`/`procps-ng`/`docker-cli` (executor
+  client only), the Nextflow release `-dist` under a mandatory exact
+  SHA256, and the repository workflow files under
+  `/opt/fair-bioheaders/nextflow`. Task dependencies stay in task
+  containers; no engine, Python, or toolkit ships in the image (build-time
+  assertions). `verify.sh` executes everything on the running host: both
+  supported baselines (26.04.6 and 26.10.4), exact identities
+  (openjdk 21.0.11_p10-r0, bash 5.2.37-r0, docker-cli 28.3.3-r5,
+  procps-ng 4.0.4-r3), measured sizes (≈616/640 MB unpacked, ≈185/196 MB
+  gzipped `docker save`, 18 layers each), the executor boundary, the real
+  `tests/compat` byte/failure controls (8 cases) THROUGH the launcher via
+  `nextflow-shim.sh`, and baked-in-workflow positive/tamper/malformed runs.
+  Measured receipt: `docs/receipts/launcher-alpine-20261204.json`. CI:
+  `.github/workflows/launcher-candidate.yml` (ubuntu-native, uploads the
+  regenerated receipt; weekly refresh). Nothing is pushed, published,
+  released or deployed; no pins changed; the `environment/Dockerfile` task
+  image is untouched.
+
 ### Toolkit-candidate compatibility harness (2026-12-03, issue #43)
 
 - `tests/compat/run_compat.py`: reusable acceptance runner feeding an
