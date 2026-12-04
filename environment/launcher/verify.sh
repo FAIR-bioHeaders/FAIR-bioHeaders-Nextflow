@@ -147,7 +147,7 @@ docker run --rm "$IMG0" docker version >/dev/null 2>&1 && die 'launcher must not
 log "executor boundary ok: client $(cat "$WORK/docker-client"), engine $ENGINE_SERVER only via mounted socket"
 
 # Capsule update checks can drop files in the caller's cwd; keep the repo clean.
-rm -f "$REPO"/'version?current='* 2>/dev/null || true
+find "$REPO" "$WORK" -name "version?current=*" -type f -delete 2>/dev/null || true
 
 # ------------------------------- 5. real controls via compat harness, per baseline
 for V in $BASELINE_VERSIONS; do
@@ -187,7 +187,7 @@ for V in $BASELINE_VERSIONS; do
   log "baked-in example run through the launcher (Nextflow $V)"
   if ! docker run --rm -i -w "$RW" \
       -v "$RW:$RW" -v "$REPO:$REPO" -v "$FHR_DOCKER_SOCKET:/var/run/docker.sock" \
-      "$IMG_TAG" nextflow run /opt/fair-bioheaders/nextflow/main.nf \
+      -e NXF_OFFLINE=true "$IMG_TAG" nextflow run /opt/fair-bioheaders/nextflow/main.nf \
         --metadata "$RW/meta.json" --sequence "$REPO/examples/genome.fasta" \
         --outdir "$RW/published" -profile docker -ansi-log false > "$RW/run.log" 2>&1; then
     tail -30 "$RW/run.log"; die "baked-in positive run failed at $V"
@@ -219,7 +219,7 @@ PY
   printf '{broken' > "$RW/broken.json"
   set +e
   docker run --rm -i -w "$RW" -v "$RW:$RW" -v "$REPO:$REPO" -v "$FHR_DOCKER_SOCKET:/var/run/docker.sock" \
-    "$IMG_TAG" nextflow run /opt/fair-bioheaders/nextflow/main.nf \
+    -e NXF_OFFLINE=true "$IMG_TAG" nextflow run /opt/fair-bioheaders/nextflow/main.nf \
       --metadata "$RW/broken.json" --outdir "$RW/pub-broken" -profile docker -ansi-log false > "$RW/broken.log" 2>&1
   RC=$?
   set -e
@@ -255,7 +255,7 @@ workflow { FAIRBIOHEADERS_VERIFY(Channel.of(tuple([id:'tampered'], file(params.s
 NFEOF
   set +e
   docker run --rm -i -w "$RW" -v "$RW:$RW" -v "$REPO:$REPO" -v "$FHR_DOCKER_SOCKET:/var/run/docker.sock" \
-    "$IMG_TAG" nextflow run "$RW/verify.nf" \
+    -e NXF_OFFLINE=true "$IMG_TAG" nextflow run "$RW/verify.nf" \
       --sequence "$RW/tampered.fasta" --outdir "$RW/pub-tampered" -profile docker -c "$REPO/nextflow.config" -c "$RW/overlay.config" -ansi-log false > "$RW/tamper.log" 2>&1
   RC=$?
   set -e
