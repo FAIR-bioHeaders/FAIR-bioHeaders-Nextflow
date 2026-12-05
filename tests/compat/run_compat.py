@@ -17,7 +17,11 @@ run against the accepted repository-owned baseline container
 promoted). A candidate PASSES when every case's observable behaviour —
 per-task `.command.sh`, `.exitcode`, emitted file names and FULL FILE BYTES,
 plus the runner exit — is byte-identical to the baseline AND the
-case-internal ground-truth invariants hold in both lanes.
+case-internal ground-truth invariants hold in both lanes. The single
+owner-recorded exception is the `pathedge` verify-links report wording across
+the 0.13.1/0.14 generation boundary (PATHEDGE_REPORT_GENERATIONS below): both
+forms must still carry the verbatim parent echo and the "not checked"
+surface, and any other difference fails.
 
 Pinned defaults are NOT touched: container overrides exist only in throwaway
 configs inside temporary run directories; `modules/`, `nextflow.config` and
@@ -60,6 +64,19 @@ ROOT = Path(__file__).resolve().parents[2]
 # silently resolved from the host PATH.
 REQUIRED_ENTRYPOINTS = ("bioheaders", "fhr-fasta-strip")
 BASELINE_CONTAINER = "quay.io/biocontainers/fair-bioheaders:0.13.1--pyhdfd78af_0"
+# Owner-facing exception for `pathedge` (issue #43). verify-links folded the
+# parent's "not checked" reason into the derivedFrom[0] line in
+# fair-bioheaders 0.14.0; measured candidate-neutral and backend-neutral:
+# published 0.14.0 (python), the 0.14.1 candidate (python) and the
+# 0.14.1 + engine 0.5.0 pair (rust) all produce the second digest, and only
+# the 0.13.1 baseline still prints the two-line form. The two digests were
+# stable across Nextflow 26.04.6/26.10.4 and every pair receipt in #43.
+# Lanes may differ in THIS ONE FILE only, and only between these recorded
+# digests; any unrecorded digest stays compared byte for byte.
+PATHEDGE_REPORT_GENERATIONS = {
+    "a95e3fe8b2d30538da779aba107265769c3e5cc410b70bf58771020e794e55d2": "pre-0.14",
+    "63e7bc7d809cb0fb7fa1e6386dd4e03347aa175291ef6a900a6de0ffaec1a7ac": "0.14",
+}
 PROCESSES = ("FAIRBIOHEADERS_COMBINE", "FAIRBIOHEADERS_VERIFY", "FAIRBIOHEADERS_CONVERT",
              "FHR_STRIP", "FHR_VERIFY_LINKS")
 
@@ -270,7 +287,30 @@ def invariants(case: str, obs: dict, rundir: Path) -> list:
     elif case == "pathedge":
         if any(p.name == "PWNED" for p in rundir.rglob("*")):
             bad.append("injection marker created by filename handling")
+        rep = files_named("pathedge.verify-links.txt")
+        if not rep:
+            bad.append("verify-links report missing")
+        else:
+            text = rep[0].read_text(errors="replace")
+            if "$(touch PWNED)" not in text:
+                bad.append("parent path not echoed verbatim in the report")
+            if "not checked" not in text:
+                bad.append("unchecked parent did not surface 'not checked'")
     return bad
+
+
+def comparable_gate(case: str, gate: dict) -> dict:
+    """Parity view of a gate; pathedge's report digests map to their accepted
+    generation labels (PATHEDGE_REPORT_GENERATIONS), everything else is
+    compared exactly."""
+    if case != "pathedge":
+        return gate
+    view = json.loads(json.dumps(gate))
+    for task in view.get("tasks", ()):
+        for name, digest in task.get("files", {}).items():
+            if name == "pathedge.verify-links.txt" and digest in PATHEDGE_REPORT_GENERATIONS:
+                task["files"][name] = "generation:accepted"
+    return view
 
 
 def identity(container, cli_dir, kind) -> dict:
@@ -414,7 +454,8 @@ def main() -> int:
 
     if "candidate" in results:
         for case, _, _ in cases:
-            if results["baseline"][case]["gate"] != results["candidate"][case]["gate"]:
+            if (comparable_gate(case, results["baseline"][case]["gate"])
+                    != comparable_gate(case, results["candidate"][case]["gate"])):
                 failures.append(f"candidate/{case}: observable behaviour differs from the accepted baseline")
 
     if args.candidate_rust_cli:

@@ -168,5 +168,43 @@ workflow { CANDIDATE_LAUNCH_PROBE() }
 
 
 
+class PathedgeReportGenerations(unittest.TestCase):
+    """The #43 owner-recorded exception: the pathedge verify-links report is
+    compared by recorded generation label, everything else byte for byte."""
+
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location("compat_gen", HARNESS)
+        cls.compat = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.compat)
+
+    def gate(self, digest):
+        return {"returncode": 0,
+                "tasks": [{"command_sh": "x", "exitcode": "0",
+                           "files": {"pathedge.verify-links.txt": digest}}],
+                "published": {}, "task_stderr": ""}
+
+    def test_recorded_generations_normalise_to_equal(self):
+        c = self.compat
+        pre, post = list(c.PATHEDGE_REPORT_GENERATIONS.items())
+        a = c.comparable_gate("pathedge", self.gate(pre[0]))
+        b = c.comparable_gate("pathedge", self.gate(post[0]))
+        self.assertEqual(a, b)
+        self.assertEqual(a["tasks"][0]["files"]["pathedge.verify-links.txt"],
+                         "generation:accepted")
+        self.assertEqual([pre[1], post[1]], ["pre-0.14", "0.14"])
+
+    def test_unrecorded_digest_still_compared_byte_for_byte(self):
+        c = self.compat
+        g = c.comparable_gate("pathedge", self.gate("0" * 64))
+        self.assertEqual(g["tasks"][0]["files"]["pathedge.verify-links.txt"], "0" * 64)
+
+    def test_other_cases_are_never_normalised(self):
+        c = self.compat
+        any_digest = next(iter(c.PATHEDGE_REPORT_GENERATIONS))
+        g = c.comparable_gate("links", self.gate(any_digest))
+        self.assertEqual(g["tasks"][0]["files"]["pathedge.verify-links.txt"], any_digest)
+
+
 if __name__ == "__main__":
     unittest.main()
