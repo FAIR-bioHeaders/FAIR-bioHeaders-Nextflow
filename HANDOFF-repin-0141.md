@@ -17,11 +17,36 @@ docker). Everything below is the full repin and waits on its triggers.
    `depot.galaxyproject.org/singularity/…` URIs; those follow the Galaxy
    wrapper `@TOOL_VERSION@` bump in FAIR-bioHeaders-Tools and the tools-iuc /
    bioconda builds (separate gates; no agent proxy publication).
-3. **Owner decision: converter-test source.** `ci.yml CONVERTER_COMMIT=531d98ea`
-   checks out FAIR-bioHeaders-Tools (v0.13.1 lineage) and `tests/run.py
-   --converter-source` runs that toolkit's pytest suite; the suite lives in
-   FAIR-bioHeaders-Tools-Python since the split. Adam/David choose the new
-   checkout target + ref for 0.14.1 (a Tools-Python tag).
+3. **Converter-test source — RESOLVED 2026-12-06 (evidence below; owner ratification pending).**
+   Trace of what CI actually consumes at `CONVERTER_COMMIT=531d98ea`
+   (= FAIR-bioHeaders-Tools tag `v0.13.1`): `tests/run.py --converter-source`
+   → `main.nf` → `FHR_RUN_CONVERTER_TESTS` requires exactly `pyproject.toml`
+   (its version must EQUAL the installed `fair-bioheaders`), `pytest.ini`, and
+   `tests/` (full pytest suite run via `python -P` against the INSTALLED
+   package, with the two `pin_audit`/`pin_currency` git-metadata tests
+   deselected, JUnit emitted). That one historical checkout serves TWO
+   purposes now owned by different artifacts: (a) the TEST SUITE, which lives
+   in FAIR-bioHeaders-Tools-Python since the split; and (b) the WHEEL, whose
+   `releases/download/v0.13.1/…` asset URL appears in
+   `environment/requirements.in/.txt` — (b) moves to PyPI with the repin,
+   (a) moves to Tools-Python.
+   **Recommendation: repository `FAIR-bioHeaders-Tools-Python`, ref = the
+   FINAL `v0.14.1` tag commit.** 22426e8 as-is is NOT yet suitable: running
+   the module's exact invocation against `fhr-nextflow:0.14.1-pair` gave
+   4023 collected — 3903 passed, 118 skipped, 2 deselected, **2 failed**, and
+   both failures are stale hardcoded version literals in the release commit's
+   OWN tests (tests/bioheaders_test.py:136,138 and tests/fhr_test.py:271 still
+   assert `0.14.0` while the bump set the package to 0.14.1; the
+   `check_release_versions.py` holders list covers 7 files, not these test
+   literals). With the three-literal fixup applied, both tests pass
+   (executed in-container). The same defect would fail release.yml's
+   full-test step AT THE TAG, so the fixup must land on `release/0.14.1`
+   BEFORE tagging; the tag then doubles as the converter ref, keeping
+   checkout-version == installed-version == 0.14.1.
+   Nextflow path changes for this: ci.yml checkout `repository:`
+   FAIR-bioHeaders-Tools → FAIR-bioHeaders-Tools-Python, `CONVERTER_COMMIT` →
+   that tag's commit; `modules/local/converter_tests/environment.yml`
+   bioconda pin moves with Lane B; no module-code changes otherwise.
 
 ## Steps once triggered (all in one reviewed PR; repo pins only)
 1. `environment/requirements.in`: replace the v0.13.1 GitHub-release-asset URL
