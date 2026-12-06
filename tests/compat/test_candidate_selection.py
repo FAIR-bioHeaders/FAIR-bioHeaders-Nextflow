@@ -168,5 +168,88 @@ workflow { CANDIDATE_LAUNCH_PROBE() }
 
 
 
+class PathedgeGenerationException(unittest.TestCase):
+    """The #43 owner-accepted, FORWARD-ONLY pathedge wording exception
+    (adamjohnwright review, 2026-12-06): exactly 0.13.1 digest -> 0.14.x
+    digest, everything else byte-identical, and only while the baseline lane
+    is the accepted 0.13.1 container. Reverse, unknown and expired fail."""
+
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location("compat_gen", HARNESS)
+        cls.compat = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.compat)
+
+    def gate(self, report_digest, published="PUB"):
+        return {"returncode": 0,
+                "tasks": [{"command_sh": "x", "exitcode": "0",
+                           "files": {"pathedge.verify-links.txt": report_digest}}],
+                "published": {published: "D"}, "task_stderr": ""}
+
+    def test_forward_generation_passes(self):
+        c = self.compat
+        self.assertTrue(c.lanes_match(
+            "pathedge", self.gate(c.PATHEDGE_REPORT_PRE_014),
+            self.gate(c.PATHEDGE_REPORT_POST_014),
+            pathedge_generation_live=True))
+
+    def test_reverse_generation_fails(self):
+        c = self.compat
+        self.assertFalse(c.lanes_match(
+            "pathedge", self.gate(c.PATHEDGE_REPORT_POST_014),
+            self.gate(c.PATHEDGE_REPORT_PRE_014),
+            pathedge_generation_live=True))
+
+    def test_known_to_unknown_fails(self):
+        c = self.compat
+        self.assertFalse(c.lanes_match(
+            "pathedge", self.gate(c.PATHEDGE_REPORT_PRE_014),
+            self.gate("0" * 64), pathedge_generation_live=True))
+        self.assertFalse(c.lanes_match(
+            "pathedge", self.gate("0" * 64),
+            self.gate(c.PATHEDGE_REPORT_POST_014),
+            pathedge_generation_live=True))
+
+    def test_exception_expires_off_the_0131_baseline(self):
+        c = self.compat
+        self.assertFalse(c.lanes_match(
+            "pathedge", self.gate(c.PATHEDGE_REPORT_PRE_014),
+            self.gate(c.PATHEDGE_REPORT_POST_014),
+            pathedge_generation_live=False))
+
+    def test_identical_gates_always_pass(self):
+        c = self.compat
+        self.assertTrue(c.lanes_match("pathedge", self.gate("f" * 64),
+                                      self.gate("f" * 64)))
+        # after a repin both lanes share the 0.14.x digest: byte identity.
+        same = self.gate(c.PATHEDGE_REPORT_POST_014)
+        self.assertTrue(c.lanes_match("pathedge", same, dict(same),
+                                      pathedge_generation_live=False))
+
+    def test_any_other_difference_fails_even_in_the_window(self):
+        c = self.compat
+        base = self.gate(c.PATHEDGE_REPORT_PRE_014)
+        moved = self.gate(c.PATHEDGE_REPORT_POST_014)
+        moved["tasks"][0]["exitcode"] = "1"
+        self.assertFalse(c.lanes_match("pathedge", base, moved,
+                                       pathedge_generation_live=True))
+
+    def test_other_cases_never_take_the_exception(self):
+        c = self.compat
+        self.assertFalse(c.lanes_match(
+            "links", self.gate(c.PATHEDGE_REPORT_PRE_014),
+            self.gate(c.PATHEDGE_REPORT_POST_014),
+            pathedge_generation_live=True))
+
+    def test_staged_name_constant_matches_the_fixture_construction(self):
+        c = self.compat
+        # the invariant checks the same name the run loop stages
+        self.assertIn("$(touch PWNED)", c.PATHEDGE_PARENT_NAME)
+        text = ("derivedFrom[0] FHGFF3 translatedFrom: not checked ("
+                "parents/" + c.PATHEDGE_PARENT_NAME + ": No ;~ header)")
+        self.assertIn("parents/" + c.PATHEDGE_PARENT_NAME, text)
+        self.assertIn(": not checked (", text)
+
+
 if __name__ == "__main__":
     unittest.main()
