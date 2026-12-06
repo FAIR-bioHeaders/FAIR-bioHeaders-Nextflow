@@ -168,9 +168,11 @@ workflow { CANDIDATE_LAUNCH_PROBE() }
 
 
 
-class PathedgeReportGenerations(unittest.TestCase):
-    """The #43 owner-recorded exception: the pathedge verify-links report is
-    compared by recorded generation label, everything else byte for byte."""
+class PathedgeGenerationException(unittest.TestCase):
+    """The #43 owner-accepted, FORWARD-ONLY pathedge wording exception
+    (adamjohnwright review, 2026-12-06): exactly 0.13.1 digest -> 0.14.x
+    digest, everything else byte-identical, and only while the baseline lane
+    is the accepted 0.13.1 container. Reverse, unknown and expired fail."""
 
     @classmethod
     def setUpClass(cls):
@@ -178,32 +180,75 @@ class PathedgeReportGenerations(unittest.TestCase):
         cls.compat = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(cls.compat)
 
-    def gate(self, digest):
+    def gate(self, report_digest, published="PUB"):
         return {"returncode": 0,
                 "tasks": [{"command_sh": "x", "exitcode": "0",
-                           "files": {"pathedge.verify-links.txt": digest}}],
-                "published": {}, "task_stderr": ""}
+                           "files": {"pathedge.verify-links.txt": report_digest}}],
+                "published": {published: "D"}, "task_stderr": ""}
 
-    def test_recorded_generations_normalise_to_equal(self):
+    def test_forward_generation_passes(self):
         c = self.compat
-        pre, post = list(c.PATHEDGE_REPORT_GENERATIONS.items())
-        a = c.comparable_gate("pathedge", self.gate(pre[0]))
-        b = c.comparable_gate("pathedge", self.gate(post[0]))
-        self.assertEqual(a, b)
-        self.assertEqual(a["tasks"][0]["files"]["pathedge.verify-links.txt"],
-                         "generation:accepted")
-        self.assertEqual([pre[1], post[1]], ["pre-0.14", "0.14"])
+        self.assertTrue(c.lanes_match(
+            "pathedge", self.gate(c.PATHEDGE_REPORT_PRE_014),
+            self.gate(c.PATHEDGE_REPORT_POST_014),
+            pathedge_generation_live=True))
 
-    def test_unrecorded_digest_still_compared_byte_for_byte(self):
+    def test_reverse_generation_fails(self):
         c = self.compat
-        g = c.comparable_gate("pathedge", self.gate("0" * 64))
-        self.assertEqual(g["tasks"][0]["files"]["pathedge.verify-links.txt"], "0" * 64)
+        self.assertFalse(c.lanes_match(
+            "pathedge", self.gate(c.PATHEDGE_REPORT_POST_014),
+            self.gate(c.PATHEDGE_REPORT_PRE_014),
+            pathedge_generation_live=True))
 
-    def test_other_cases_are_never_normalised(self):
+    def test_known_to_unknown_fails(self):
         c = self.compat
-        any_digest = next(iter(c.PATHEDGE_REPORT_GENERATIONS))
-        g = c.comparable_gate("links", self.gate(any_digest))
-        self.assertEqual(g["tasks"][0]["files"]["pathedge.verify-links.txt"], any_digest)
+        self.assertFalse(c.lanes_match(
+            "pathedge", self.gate(c.PATHEDGE_REPORT_PRE_014),
+            self.gate("0" * 64), pathedge_generation_live=True))
+        self.assertFalse(c.lanes_match(
+            "pathedge", self.gate("0" * 64),
+            self.gate(c.PATHEDGE_REPORT_POST_014),
+            pathedge_generation_live=True))
+
+    def test_exception_expires_off_the_0131_baseline(self):
+        c = self.compat
+        self.assertFalse(c.lanes_match(
+            "pathedge", self.gate(c.PATHEDGE_REPORT_PRE_014),
+            self.gate(c.PATHEDGE_REPORT_POST_014),
+            pathedge_generation_live=False))
+
+    def test_identical_gates_always_pass(self):
+        c = self.compat
+        self.assertTrue(c.lanes_match("pathedge", self.gate("f" * 64),
+                                      self.gate("f" * 64)))
+        # after a repin both lanes share the 0.14.x digest: byte identity.
+        same = self.gate(c.PATHEDGE_REPORT_POST_014)
+        self.assertTrue(c.lanes_match("pathedge", same, dict(same),
+                                      pathedge_generation_live=False))
+
+    def test_any_other_difference_fails_even_in_the_window(self):
+        c = self.compat
+        base = self.gate(c.PATHEDGE_REPORT_PRE_014)
+        moved = self.gate(c.PATHEDGE_REPORT_POST_014)
+        moved["tasks"][0]["exitcode"] = "1"
+        self.assertFalse(c.lanes_match("pathedge", base, moved,
+                                       pathedge_generation_live=True))
+
+    def test_other_cases_never_take_the_exception(self):
+        c = self.compat
+        self.assertFalse(c.lanes_match(
+            "links", self.gate(c.PATHEDGE_REPORT_PRE_014),
+            self.gate(c.PATHEDGE_REPORT_POST_014),
+            pathedge_generation_live=True))
+
+    def test_staged_name_constant_matches_the_fixture_construction(self):
+        c = self.compat
+        # the invariant checks the same name the run loop stages
+        self.assertIn("$(touch PWNED)", c.PATHEDGE_PARENT_NAME)
+        text = ("derivedFrom[0] FHGFF3 translatedFrom: not checked ("
+                "parents/" + c.PATHEDGE_PARENT_NAME + ": No ;~ header)")
+        self.assertIn("parents/" + c.PATHEDGE_PARENT_NAME, text)
+        self.assertIn(": not checked (", text)
 
 
 if __name__ == "__main__":

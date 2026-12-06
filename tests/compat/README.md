@@ -20,14 +20,22 @@ read-only inputs:
 | `convert` | `FAIRBIOHEADERS_CONVERT` yaml then html chains: schema line, `itemscope` presence, full byte digests |
 | `links` / `links-mismatch` / `links-unchecked` | `FHR_VERIFY_LINKS` report content and exit semantics: a matched run emits `verified`; a mismatch must fail by default; a completed run with an unchecked parent must say `not checked` and **omit** `verified` (a completed process is never accepted as an integrity pass) |
 | `malformed` | broken JSON metadata: failure propagates, nothing publishes |
-| `pathedge` | parent filename containing spaces, an apostrophe and `$(touch PWNED)` through `stageAs: 'parents/*'`: no file named `PWNED` may ever exist in the run tree |
+| `pathedge` | parent filename containing spaces, an apostrophe and `$(touch PWNED)` through `stageAs: 'parents/*'`: no file named `PWNED` may ever exist in the run tree; the report must echo the full staged `parents/…` path verbatim, surface `: not checked (`, and `verified/` must NOT be emitted |
 
 The behavioural **gate** per case is: runner return code, the per-task
 `.command.sh` (exact staged command), `.exitcode`, SHA-256 of every produced
 file, published file digests, and normalised per-task stderr. Nextflow cache
 hashes, docker platform-emulation warnings and JVM agent-race warnings are
 normalised away; everything else must match byte-for-byte between the
-baseline lane and the candidate lane.
+baseline lane and the candidate lane — with ONE forward-only, expiring
+exception: `pathedge`'s `verify-links` report may move from the recorded
+0.13.1 wording digest to the recorded 0.14.x digest (the folded
+`not checked` line that fair-bioheaders 0.14.0 introduced; owner-accepted in
+the PR #53 review on #43), and only while the baseline lane is the accepted
+0.13.1 container. The reverse step, unknown digests, and any other
+difference fail. **Delete the exception (`PATHEDGE_REPORT_*` constants and
+the `lanes_match` branch) in the repository-owned repin PR**, when both lanes
+run ≥0.14 wording and byte-identity holds again.
 
 ## Identity recording (observational, never assumed)
 
