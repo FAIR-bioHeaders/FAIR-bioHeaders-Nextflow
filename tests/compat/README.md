@@ -27,15 +27,12 @@ The behavioural **gate** per case is: runner return code, the per-task
 file, published file digests, and normalised per-task stderr. Nextflow cache
 hashes, docker platform-emulation warnings and JVM agent-race warnings are
 normalised away; everything else must match byte-for-byte between the
-baseline lane and the candidate lane — with ONE forward-only, expiring
-exception: `pathedge`'s `verify-links` report may move from the recorded
-0.13.1 wording digest to the recorded 0.14.x digest (the folded
-`not checked` line that fair-bioheaders 0.14.0 introduced; owner-accepted in
-the PR #53 review on #43), and only while the baseline lane is the accepted
-0.13.1 container. The reverse step, unknown digests, and any other
-difference fail. **Delete the exception (`PATHEDGE_REPORT_*` constants and
-the `lanes_match` branch) in the repository-owned repin PR**, when both lanes
-run ≥0.14 wording and byte-identity holds again.
+baseline lane and the candidate lane. (The one-time forward-only `pathedge`
+wording exception of PR #53 — the folded `not checked` line fair-bioheaders
+0.14.0 introduced — EXPIRED with the repository-owned 0.14.1 repin that
+retired it: both lanes now emit the 0.14 form, and the deletion of
+`PATHEDGE_REPORT_*`, `pathedge_generation_delta_ok()` and the `lanes_match`
+branch is asserted by `LaneParity` in `test_candidate_selection.py`.)
 
 ## Identity recording (observational, never assumed)
 

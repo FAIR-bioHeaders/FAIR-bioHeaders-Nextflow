@@ -1,0 +1,57 @@
+# Repository-owned repin 0.13.1 → 0.14.1 — executable handoff (gated solely on artifact availability)
+
+Agent: Qwen3 (nrp/qwen3) | Family: Qwen (Gloria). This branch (`issue43-repin-0141`)
+already carries the part that needs no new artifacts: **removal of the PR #53
+pathedge generation exception** (constants, `pathedge_generation_delta_ok`,
+`_without_pathedge_report`, the `lanes_match` branch, README paragraph; asserted
+by `LaneParity` unit tests — `test_candidate_selection.py` green without
+docker). Everything below is the full repin and waits on its triggers.
+
+## Triggers (each named; this handoff is blocked ONLY on these)
+1. **PyPI `fair-bioheaders==0.14.1` + `fhr==0.14.1`** — tag `v0.14.1` @ `22426e8`
+   (David; publisher molikd / backup adamjohnwright; packet Tools-Python #4
+   7443140819). Read back registry digests at that time.
+2. **bioconda + quay/biocontainers `fair-bioheaders` 0.14.1 artifacts** —
+   Lane B's modules pin `bioconda::fair-bioheaders=<repo_version>` and
+   `quay.io/biocontainers/fair-bioheaders:…--pyhdfd78af_0` /
+   `depot.galaxyproject.org/singularity/…` URIs; those follow the Galaxy
+   wrapper `@TOOL_VERSION@` bump in FAIR-bioHeaders-Tools and the tools-iuc /
+   bioconda builds (separate gates; no agent proxy publication).
+3. **Owner decision: converter-test source.** `ci.yml CONVERTER_COMMIT=531d98ea`
+   checks out FAIR-bioHeaders-Tools (v0.13.1 lineage) and `tests/run.py
+   --converter-source` runs that toolkit's pytest suite; the suite lives in
+   FAIR-bioHeaders-Tools-Python since the split. Adam/David choose the new
+   checkout target + ref for 0.14.1 (a Tools-Python tag).
+
+## Steps once triggered (all in one reviewed PR; repo pins only)
+1. `environment/requirements.in`: replace the v0.13.1 GitHub-release-asset URL
+   line with `fair-bioheaders==0.14.1`; regenerate `environment/requirements.txt`
+   with the command recorded at its top:
+   `uv pip compile environment/requirements.in --universal --python-version 3.13 --generate-hashes -c environment/constraints.txt -o environment/requirements.txt`
+   (digests come from the registry automatically; never hand-write hashes).
+2. Lane B version set to 0.14.1: `modules/local/{strip,verify_links}/environment.yml`
+   bioconda pins + `main.nf` quay/depot URIs; `ci.yml` docs-matrix
+   `test "$repo_version" = 0.13.1` → `0.14.1`; the version-consistency greps
+   (requirements.in wheel-name and requirements.txt URL form) updated for the
+   PyPI `name==version` form; `CONVERTER_COMMIT` per trigger 3; the
+   `fair-bioheaders-<v>-py3-none-any.whl` grep adapted to the PyPI pin.
+3. Compat harness: `BASELINE_CONTAINER` becomes the accepted
+   `quay.io/biocontainers/fair-bioheaders:0.14.1--pyhdfd78af_<n>` image, and
+   `tests/compat/README.md` + `compat-harness.yml` baseline references move with
+   it. Byte-identity parity is guaranteed again because BOTH lanes emit the
+   folded 0.14 wording — which is exactly why this branch deletes the
+   generation exception. The 0.13.1 container documentation stays as the
+   recorded rollback baseline (docs/receipts/default-0131-artifacts-20261202.json
+   remains the historical identity proof; a sibling 0.14.1 artifacts receipt is
+   produced the same way before promotion).
+4. Run: `python3 -m unittest discover -s tests/compat -p "test_candidate_selection.py"`
+   + `python3 tests/compat/run_compat.py --self-check` on native x86_64 CI, and
+   the full ci.yml suite; attach the 8/8 pair-bound receipt (the candidate run
+   of the merged exception already showed ok:true on 0.14.1-pair; after the
+   repin the same command must show ok:true with STRICT equality).
+
+## Untouched by design
+- Lane A upstream modules (bioconda 0.9.0, `test "$up_version" = 0.9.0`) —
+  upstream pins preserved, exactly as reviewed.
+- Everything outside this repository (PyPI/Galaxy/bioconda publication is not
+  performed here).

@@ -17,12 +17,9 @@ run against the accepted repository-owned baseline container
 promoted). A candidate PASSES when every case's observable behaviour —
 per-task `.command.sh`, `.exitcode`, emitted file names and FULL FILE BYTES,
 plus the runner exit — is byte-identical to the baseline AND the
-case-internal ground-truth invariants hold in both lanes. The single accepted
-exception is FORWARD-ONLY: the `pathedge` verify-links report moving from the
-recorded 0.13.1 wording digest to the recorded 0.14.x digest (the toolkit's
-folded `not checked` line, owner-accepted in the PR #53 review on #43), and
-only while the baseline lane is that 0.13.1 container — it must be deleted at
-the repository-owned repin. See PATHEDGE_REPORT_PRE_014 below.
+case-internal ground-truth invariants hold in both lanes. (The one-time
+cross-generation `pathedge` wording exception of PR #53 expired and was
+removed by the repository-owned 0.14.1 repin; byte identity holds again.)
 
 Pinned defaults are NOT touched: container overrides exist only in throwaway
 configs inside temporary run directories; `modules/`, `nextflow.config` and
@@ -65,19 +62,9 @@ ROOT = Path(__file__).resolve().parents[2]
 # silently resolved from the host PATH.
 REQUIRED_ENTRYPOINTS = ("bioheaders", "fhr-fasta-strip")
 BASELINE_CONTAINER = "quay.io/biocontainers/fair-bioheaders:0.13.1--pyhdfd78af_0"
-# Accepted verify-links wording delta for `pathedge` (issue #43). The
-# parent-file reason was folded into the derivedFrom[0] line by
-# fair-bioheaders 0.14.0 (published 0.14.0, the 0.14.1 candidate and the
-# 0.14.1 + engine 0.5.0 pair all produce the second digest; Python and Rust
-# backends identical). The #43 owner accepted the 0.14 form in the
-# adamjohnwright review of PR #53 (2026-12-06); no owner acceptance existed
-# before that review. The exception is FORWARD-ONLY (an older candidate
-# wording fails), applies ONLY while the baseline lane is the accepted 0.13.1
-# container, and every other byte still compares identically. DELETE these
-# constants and the lanes_match branch in the repository-owned repin PR
-# (repin steps recorded on #43).
-PATHEDGE_REPORT_PRE_014 = "a95e3fe8b2d30538da779aba107265769c3e5cc410b70bf58771020e794e55d2"
-PATHEDGE_REPORT_POST_014 = "63e7bc7d809cb0fb7fa1e6386dd4e03347aa175291ef6a900a6de0ffaec1a7ac"
+# The temporary cross-generation `pathedge` wording exception (PR #53, #43 owner
+# acceptance) was DELETED by the 0.14.1 repository-owned repin: both lanes now
+# emit the folded 0.14 form, so lane parity is byte-identity again, always.
 PATHEDGE_PARENT_NAME = "we ird';$(touch PWNED).fhr.fasta"
 PROCESSES = ("FAIRBIOHEADERS_COMBINE", "FAIRBIOHEADERS_VERIFY", "FAIRBIOHEADERS_CONVERT",
              "FHR_STRIP", "FHR_VERIFY_LINKS")
@@ -303,41 +290,12 @@ def invariants(case: str, obs: dict, rundir: Path) -> list:
     return bad
 
 
-def _without_pathedge_report(gate: dict):
-    """(gate view with the report digests removed, ordered report digests)."""
-    view = json.loads(json.dumps(gate))
-    reports = []
-    for task in view.get("tasks", ()):
-        reports.append(task.get("files", {}).pop("pathedge.verify-links.txt", None))
-    return view, reports
-
-
-def pathedge_generation_delta_ok(baseline: dict, candidate: dict) -> bool:
-    """True only for the forward step 0.13.1 wording -> 0.14.x wording, with
-    every other observed byte identical (issue #43, PR #53 review)."""
-    base_rest, base_reports = _without_pathedge_report(baseline)
-    cand_rest, cand_reports = _without_pathedge_report(candidate)
-    return (base_rest == cand_rest
-            and base_reports == [PATHEDGE_REPORT_PRE_014]
-            and cand_reports == [PATHEDGE_REPORT_POST_014])
-
-
-def lanes_match(case: str, baseline: dict, candidate: dict, *,
-                pathedge_generation_live: bool = False) -> bool:
-    """One case's parity across lanes, extracted from the run loop so it can
-    be unit-tested without containers (PR #53 review).
-
-    Byte-identity always passes. The single accepted difference is the
-    `pathedge` report moving FORWARD between the two recorded digests, and
-    only while the baseline lane is the accepted 0.13.1 container; the
-    exception expires at the repository-owned repin. The reverse step and any
-    unknown digest fail.
-    """
-    if baseline == candidate:
-        return True
-    if case == "pathedge" and pathedge_generation_live:
-        return pathedge_generation_delta_ok(baseline, candidate)
-    return False
+def lanes_match(case: str, baseline: dict, candidate: dict) -> bool:
+    """One case's parity across lanes: strict equality. The pathedge
+    generation exception (PR #53) expired at the repin and was deleted;
+    the unit tests in test_candidate_selection.py pin that any difference
+    fails again."""
+    return baseline == candidate
 
 
 def identity(container, cli_dir, kind) -> dict:
@@ -480,14 +438,9 @@ def main() -> int:
                 failures.append(f"{lane}/{case}: " + "; ".join(problems))
 
     if "candidate" in results:
-        # The pathedge generation exception applies only while the baseline
-        # lane really is the accepted 0.13.1 container (PR #53 review); a
-        # repinned baseline must compare byte for byte.
-        generation_live = lanes[0][1] == BASELINE_CONTAINER
         for case, _, _ in cases:
             if not lanes_match(case, results["baseline"][case]["gate"],
-                               results["candidate"][case]["gate"],
-                               pathedge_generation_live=generation_live):
+                               results["candidate"][case]["gate"]):
                 failures.append(f"candidate/{case}: observable behaviour differs from the accepted baseline")
 
     if args.candidate_rust_cli:
