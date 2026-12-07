@@ -30,8 +30,16 @@ docker). Everything below is the full repin and waits on its triggers.
    `releases/download/v0.13.1/…` asset URL appears in
    `environment/requirements.in/.txt` — (b) moves to PyPI with the repin,
    (a) moves to Tools-Python.
-   **Recommendation: repository `FAIR-bioHeaders-Tools-Python`, ref = the
-   FINAL `v0.14.1` tag commit.** 22426e8 as-is is NOT yet suitable: running
+   **RATIFIED (Adam, 2026-12-07, Tools-Python #4 comment 7468375952):
+   repository `FAIR-bioHeaders-Tools-Python`, ref = the `v0.14.1` tag commit
+   = `f12e49f4458369006224bc29eb2a9e3105e12e49`** — the pre-tag fixup landed
+   as PR #39 (tests now READ the installed version; the holders preflight
+   grew to 8 holders and REFUSES hardcoded current/previous versions in
+   `tests/` or `scripts/`; CI now runs on `release/**` and was green at this
+   head: build 3.10/3.13 + FHT/FHGM conformance). Verified: #39's changed
+   files (workflows/docs/scripts/tests) touch NO packaged path — wheel and
+   sdist contents are unchanged from the `22426e8` build, so the packet
+   hashes remain the readback anchor. 22426e8 as-is is NOT yet suitable: running
    the module's exact invocation against `fhr-nextflow:0.14.1-pair` gave
    4023 collected — 3903 passed, 118 skipped, 2 deselected, **2 failed**, and
    both failures are stale hardcoded version literals in the release commit's
@@ -43,7 +51,8 @@ docker). Everything below is the full repin and waits on its triggers.
    full-test step AT THE TAG, so the fixup must land on `release/0.14.1`
    BEFORE tagging; the tag then doubles as the converter ref, keeping
    checkout-version == installed-version == 0.14.1.
-   Nextflow path changes for this: ci.yml checkout `repository:`
+   Remaining gate for THIS ref: David's tag. The earlier "must be a fixup commit" analysis is now closed by #39.
+   Nextflow path changes: ci.yml checkout `repository:`
    FAIR-bioHeaders-Tools → FAIR-bioHeaders-Tools-Python, `CONVERTER_COMMIT` →
    that tag's commit; `modules/local/converter_tests/environment.yml`
    bioconda pin moves with Lane B; no module-code changes otherwise.
