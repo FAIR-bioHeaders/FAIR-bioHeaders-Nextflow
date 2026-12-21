@@ -1,0 +1,226 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+# Native amd64 qualification of the toolkit 0.14.1 / ABI 0.5 release lane
+# (issue #43 distribution decision). GitHub-hosted ubuntu-24.04 is the repo's
+# authorized NATIVE x86_64 runner; the prior candidate receipts ran the amd64
+# image under qemu emulation on Apple silicon and are explicitly non-authoritative.
+#
+# This workflow CHANGES NO PIN. It only feeds the existing tests/compat/run_compat.py
+# harness an explicitly supplied candidate container inside throwaway run dirs.
+#
+# Why this exists: Bioconda (noarch .conda) and PyPI 0.14.1 are published and
+# byte-verified, and Quay serves the ARCH-SPECIFIC image
+# `0.14.1--pyhdfd78af_0-amd64`, but the CONVENTIONAL (unsuffixed multiarch) BioContainers
+# tag and the matching Galaxy depot SIF return 404. The repository-owned Lane B repin
+# guard (.github/workflows/ci.yml) requires the unsuffixed quay + depot URIs to exist
+# and be pullable (nf-test pulls them). They do not. Per the workspace/repo rule, an
+# architecture-specific candidate is NOT substituted for a required distribution without
+# an explicit supported-platform decision. So no pin advances; this job instead proves
+# that 0.14.1 is behaviorally qualified on native amd64 and isolates the ONE missing gate.
+
+name: Native 0.14.1 qualification
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NXF_ANSI_LOG: 'false'
+  # The ONLY published 0.14.1 container form (architecture-specific). The
+  # unsuffixed conventional tag is 404; see the blocker job.
+  CANDIDATE_AMD64: quay.io/biocontainers/fair-bioheaders:0.14.1--pyhdfd78af_0-amd64
+  # The accepted repository-owned rollback baseline (unsuffixed, published, pullable).
+  BASELINE_0131: quay.io/biocontainers/fair-bioheaders:0.13.1--pyhdfd78af_0
+
+jobs:
+  self-check-and-determinism:
+    name: 0.14.1 native behavior + determinism (Nextflow ${{ matrix.nxf_version }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        # Both supported Nextflow baselines, matching the nf-test matrix in ci.yml.
+        nxf_version: ['26.04.6', '26.10.4']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.13'
+      - uses: nf-core/setup-nextflow@893c28b667aedeba26e37f296d260ccc5bc4d914 # v3.0.1
+        with:
+          version: ${{ matrix.nxf_version }}
+      - name: Confirm a native amd64 runner (not emulated)
+        run: |
+          uname -m | tee /tmp/arch.txt
+          test "$(uname -m)" = "x86_64"
+          docker info --format 'docker server arch: {{.Architecture}}'
+      - name: Pull and record the exact candidate image digest
+        run: |
+          docker pull "$CANDIDATE_AMD64"
+          docker image inspect "$CANDIDATE_AMD64" \
+            --format 'id={{.Id}}{{"\n"}}digest={{index .RepoDigests 0}}{{"\n"}}arch={{.Architecture}}'
+      - name: Self-check the 8 workflow invariants against 0.14.1 (native)
+        run: |
+          python3 tests/compat/run_compat.py \
+            --baseline-container "$CANDIDATE_AMD64" \
+            --self-check --outdir "$RUNNER_TEMP/sc" | tee "$RUNNER_TEMP/sc.json"
+          python3 - <<'EOF'
+          import json, os, sys
+          r = json.load(open(os.path.expandvars("$RUNNER_TEMP/sc.json")))
+          rec = json.load(open(os.path.expandvars("$RUNNER_TEMP/sc/compat-receipt.json")))
+          arch = rec["baseline_identity"].get("image_arch")
+          assert r["ok"] is True, f"0.14.1 self-check failed on native amd64: {r['failures']}"
+          assert arch == "amd64", f"candidate image arch is not amd64: {arch}"
+          # every invariant case must have produced an empty problem list
+          problems = {c: p for c, p in rec["case_results"]["baseline"].items() if p}
+          assert not problems, f"unexpected invariant problems: {problems}"
+          print("0.14.1 native self-check: 8/8 invariants green, arch =", arch)
+          print("toolkit_version observed inside image:", rec["baseline_identity"].get("toolkit_version"))
+          EOF
+      - name: Determinism — same image run twice must be byte-identical (strict)
+        run: |
+          python3 tests/compat/run_compat.py \
+            --baseline-container "$CANDIDATE_AMD64" \
+            --candidate-container "$CANDIDATE_AMD64" \
+            --outdir "$RUNNER_TEMP/det" | tee "$RUNNER_TEMP/det.json"
+          python3 - <<'EOF'
+          import json, os
+          r = json.load(open(os.path.expandvars("$RUNNER_TEMP/det.json")))
+          assert r["ok"] is True, (
+              "same-image determinism broke — strict lane parity must hold for a single image: "
+              + json.dumps(r["failures"]))
+          print("0.14.1 same-image determinism (strict byte parity): green")
+          EOF
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: native-0141-selfcheck-${{ matrix.nxf_version }}
+          path: |
+            ${{ runner.temp }}/sc/compat-receipt.json
+            ${{ runner.temp }}/sc/compat-gates.json
+
+  cross-generation-parity:
+    name: 0.14.1 vs 0.13.1 rollback baseline — parity on native amd64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.13'
+      - uses: nf-core/setup-nextflow@893c28b667aedeba26e37f296d260ccc5bc4d914 # v3.0.1
+        with:
+          version: '26.04.6'
+      - name: Pull both lanes (0.14.1 candidate + 0.13.1 rollback baseline)
+        run: |
+          docker pull "$CANDIDATE_AMD64"
+          docker pull "$BASELINE_0131"
+      - name: Cross-generation compatibility run (0.14.1 candidate vs 0.13.1 baseline)
+        run: |
+          python3 tests/compat/run_compat.py \
+            --baseline-container "$BASELINE_0131" \
+            --candidate-container "$CANDIDATE_AMD64" \
+            --outdir "$RUNNER_TEMP/xg" | tee "$RUNNER_TEMP/xg.json" || true
+      - name: Assert 0.14.1 is behaviorally correct and the ONLY cross-lane delta is pathedge
+        run: |
+          python3 - <<'EOF'
+          import json, os
+          base = os.path.expandvars("$RUNNER_TEMP/xg")
+          rec = json.load(open(f"{base}/compat-receipt.json"))
+          gates = json.load(open(f"{base}/compat-gates.json"))
+          # 1) Both lanes' internal ground-truth invariants must hold natively
+          #    (byte-preserving strip, tamper->failure, parent match/mismatch/
+          #    unchecked, malformed->failure, injection-safe pathedge).
+          for lane in ("baseline", "candidate"):
+              bad = {c: p for c, p in rec["case_results"][lane].items() if p}
+              assert not bad, f"{lane} invariant problems on native amd64: {bad}"
+          # 2) Full byte/exit parity per case across the two generations.
+          cases = ["roundtrip", "tamper", "convert", "links",
+                   "links-mismatch", "links-unchecked", "malformed", "pathedge"]
+          diffs = [c for c in cases
+                   if gates["baseline"][c]["gate"] != gates["candidate"][c]["gate"]]
+          print("cases byte-identical across 0.13.1 -> 0.14.1 (native):",
+                [c for c in cases if c not in diffs])
+          print("cases differing across 0.13.1 -> 0.14.1 (native):", diffs)
+          # The 0.14 verify-links report folds the pathedge wording (owner-accepted
+          # on #53). Everything the container promotion is NOT about must match.
+          assert set(diffs) <= {"pathedge"}, f"unexpected behavioural delta: {diffs}"
+          print("native cross-generation parity: only the known pathedge wording differs; "
+                "round-trip byte preservation, failure propagation and parent relationships hold.")
+          EOF
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: native-0141-cross-generation
+          path: |
+            ${{ runner.temp }}/xg/compat-receipt.json
+            ${{ runner.temp }}/xg/compat-gates.json
+
+  distribution-blocker:
+    name: Reproduce the missing conventional 0.14.1 distribution
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Probe the exact artifacts the Lane B repin guard requires
+        run: |
+          set +e
+          echo "== Bioconda noarch .conda (conda pin) =="
+          curl -sS -o /tmp/fbh.conda -w 'http=%{http_code} bytes=%{size_download}\n' \
+            "https://conda.anaconda.org/bioconda/noarch/fair-bioheaders-0.14.1-pyhdfd78af_0.conda"
+          echo "sha256=$(sha256sum /tmp/fbh.conda | cut -d' ' -f1)"
+          echo
+          echo "== Quay CONVENTIONAL (unsuffixed) manifest — required by module main.nf URIs =="
+          code=$(curl -sS -o /dev/null -w '%{http_code}' \
+            "https://quay.io/v2/biocontainers/fair-bioheaders/manifests/0.14.1--pyhdfd78af_0")
+          echo "unsuffixed manifest HTTP=$code (need 200 to promote)"
+          echo
+          echo "== Quay ARCH-SPECIFIC amd64 manifest (present, but not promotable) =="
+          dig=$(curl -sS "https://quay.io/v2/biocontainers/fair-bioheaders/manifests/0.14.1--pyhdfd78af_0-amd64" -o /dev/null -D - \
+            | awk -F': ' 'tolower($1)=="docker-content-digest"{printf $2}')
+          echo "amd64 manifest digest=$dig"
+          echo
+          echo "== Galaxy depot CONVENTIONAL SIF — required by module main.nf URIs =="
+          scode=$(curl -sS -o /dev/null -w '%{http_code}' \
+            "https://depot.galaxyproject.org/singularity/fair-bioheaders:0.14.1--pyhdfd78af_0")
+          echo "unsuffixed depot SIF HTTP=$scode (need 200 to promote)"
+          echo
+          echo "== docker pull the EXACT unsuffixed URI the repin guard greps =="
+          docker pull quay.io/biocontainers/fair-bioheaders:0.14.1--pyhdfd78af_0
+          pull_rc=$?
+          echo "docker pull unsuffixed exit=$pull_rc (must be non-zero today: artifact absent)"
+          set -e
+          # Gate: the conventional image and SIF must be ABSENT for this to record the
+          # blocker honestly. If either has since appeared (200), surface it loudly so the
+          # promotion can be reconsidered.
+          if [ "$code" = "200" ] || [ "$scode" = "200" ]; then
+            echo "::warning::A conventional 0.14.1 artifact now exists (quay=$code, sif=$scode) — promotion may be unblocked"
+            exit 1
+          fi
+          test "$code" = "404" && test "$scode" = "404" && test "$pull_rc" -ne 0
+          echo "Blocker reproduced on native runner: unsuffixed BioContainers tag and depot SIF are 404; only -amd64 exists."
